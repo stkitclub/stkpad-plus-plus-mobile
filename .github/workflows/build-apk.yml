@@ -13,7 +13,7 @@ jobs:
 
     steps:
       - name: Checkout repository
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
 
       - name: Extract clean snapshot (stkpad-src.zip) into isolated build dir
         shell: bash
@@ -35,7 +35,7 @@ jobs:
           ls -la build_src
 
       - name: Set up Java 21
-        uses: actions/setup-java@v4
+        uses: actions/setup-java@v6
         with:
           distribution: temurin
           java-version: "21"
@@ -55,7 +55,7 @@ jobs:
             flutter create --platforms=android --org az.edu.adnsu.stk.itclub --project-name stkpad_mobile .
           fi
 
-      - name: Apply STKPad++ adaptive icons, colors & app label
+      - name: Apply STKPad++ adaptive icons, colors, label & Open-With intent
         working-directory: build_src
         shell: bash
         run: |
@@ -77,8 +77,31 @@ jobs:
                       'android:icon="@mipmap/ic_launcher"\n        android:roundIcon="@mipmap/ic_launcher_round"',
                       1,
                   )
+              if 'android.intent.action.VIEW' not in txt:
+                  view_intent = (
+                      '\n            <intent-filter>'
+                      '\n                <action android:name="android.intent.action.VIEW" />'
+                      '\n                <category android:name="android.intent.category.DEFAULT" />'
+                      '\n                <category android:name="android.intent.category.BROWSABLE" />'
+                      '\n                <data android:scheme="content" />'
+                      '\n                <data android:scheme="file" />'
+                      '\n                <data android:mimeType="text/*" />'
+                      '\n                <data android:mimeType="application/json" />'
+                      '\n                <data android:mimeType="application/xml" />'
+                      '\n                <data android:mimeType="application/javascript" />'
+                      '\n                <data android:mimeType="application/x-sh" />'
+                      '\n                <data android:mimeType="application/x-yaml" />'
+                      '\n            </intent-filter>'
+                      '\n            <intent-filter>'
+                      '\n                <action android:name="android.intent.action.SEND" />'
+                      '\n                <category android:name="android.intent.category.DEFAULT" />'
+                      '\n                <data android:mimeType="text/*" />'
+                      '\n            </intent-filter>'
+                      '\n        </activity>'
+                  )
+                  txt = txt.replace("</activity>", view_intent, 1)
               manifest.write_text(txt, encoding="utf-8")
-              print("Updated AndroidManifest.xml label & roundIcon.")
+              print("Updated AndroidManifest.xml label, roundIcon & Open-With intent filters.")
           PY
 
       - name: Fetch Dart packages
@@ -113,7 +136,7 @@ jobs:
           ls -lh dist/
 
       - name: Upload downloadable APK artifact
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: STKPad++-Mobile-Release-APK
           path: dist/STKPad++-Mobile-release.apk
