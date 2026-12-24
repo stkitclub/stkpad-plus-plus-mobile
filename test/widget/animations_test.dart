@@ -125,7 +125,7 @@ void main() {
     // After localizations load: the animated splash is on screen, not the editor.
     expect(find.byType(SplashScreen), findsOneWidget);
     expect(find.byType(AppRoot), findsOneWidget);
-    expect(find.text('v0.7.1'), findsOneWidget);
+    expect(find.text('v1.0.0'), findsOneWidget);
     expect(find.byType(EditorScreen), findsNothing);
 
     final app = tester.widget<MaterialApp>(find.byType(MaterialApp));

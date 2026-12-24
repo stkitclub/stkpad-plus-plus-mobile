@@ -1,6 +1,6 @@
 # Privacy Policy — STKPad++ Mobile
 
-**Last updated:** 2026-12-25 · **Applies to:** version 0.7.1 and later
+**Last updated:** 2026-12-25 · **Applies to:** version 1.0.0 and later
 
 STKPad++ Mobile is an offline code and text editor developed by **IT Club STK
 (Industry and Technology College under ASOIU)**. This policy explains what
@@ -70,12 +70,13 @@ Because the app collects no data, we do not expect material changes.
 
 ## 8. Contact
 
-- Issue tracker: <https://github.com/IT-Club-STK/stkpad-plus-plus-mobile/issues>
-  (or the repository's Issues tab)
+- Issue tracker: the **Issues** tab of the GitHub repository this project is
+  hosted in (link shown in the app's **About** screen)
 - Maintainer: IT Club STK — ADNSU nəzdində Sənaye və Texnologiya Kolleci
 
-If the repository URL changes, use the link shown in the **About** screen of
-the app.
+For Google Play's public privacy-policy URL requirement, publish this file at
+a stable public HTTPS address (for example GitHub Pages or the repository's
+published site) and use that URL in Play Console.
 
 ---
 

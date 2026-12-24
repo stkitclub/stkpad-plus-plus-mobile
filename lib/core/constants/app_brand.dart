@@ -7,8 +7,8 @@ class AppBrand {
 
   // Metadata identifiers (non-localized proper nouns)
   static const String repoName = 'stkpad-plus-plus-mobile';
-  static const String appVersion = '0.7.1';
-  static const int buildNumber = 7;
+  static const String appVersion = '1.0.0';
+  static const int buildNumber = 1;
 
   // Asset paths
   static const String appIcon = 'assets/branding/stkpad_app_icon.png';

@@ -3,7 +3,15 @@ name: Build STKPad++ Mobile APK
 on:
   push:
     branches: [ main, master ]
+    tags: [ 'v*' ]
   workflow_dispatch:
+
+concurrency:
+  group: build-${{ github.ref }}
+  cancel-in-progress: false
+
+permissions:
+  contents: write
 
 jobs:
   build-apk:
@@ -157,11 +165,41 @@ jobs:
         run: |
           mkdir -p dist
           cp build_src/build/app/outputs/flutter-apk/app-release.apk dist/STKPad++-Mobile-release.apk
+          (cd dist && sha256sum STKPad++-Mobile-release.apk > SHA256SUMS.txt)
           ls -lh dist/
+          cat dist/SHA256SUMS.txt
 
       - name: Upload downloadable APK artifact
         uses: actions/upload-artifact@v7
         with:
           name: STKPad++-Mobile-Release-APK
-          path: dist/STKPad++-Mobile-release.apk
+          path: |
+            dist/STKPad++-Mobile-release.apk
+            dist/SHA256SUMS.txt
           retention-days: 30
+
+      - name: Publish GitHub Release (tag v*)
+        if: startsWith(github.ref, 'refs/tags/v')
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          TAG="${GITHUB_REF_NAME}"
+          TITLE="STKPad++ Mobile ${TAG#v}"
+          NOTES="Universal release APK for Android (min SDK per Flutter default).
+
+          - Source commit: ${GITHUB_SHA}
+          - APK: \`STKPad++-Mobile-release.apk\`
+          - Checksum: \`SHA256SUMS.txt\` (verify with \`sha256sum -c\` or certutil).
+
+          Note: this GitHub Release APK is release-mode but signed with the default
+          Flutter debug keystore because no production keystore is stored in CI.
+          Install it by allowing installation from unknown sources; for production
+          store publishing a private upload keystore is required."
+          gh release create "${TAG}" \
+            dist/STKPad++-Mobile-release.apk \
+            dist/SHA256SUMS.txt \
+            --title "${TITLE}" \
+            --notes "${NOTES}" \
+            --latest
+          gh release view "${TAG}" --json url,assets --jq '{url: .url, assets: [.assets[].name]}'

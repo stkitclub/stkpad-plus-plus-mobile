@@ -25,7 +25,7 @@ Layihə artıq `stkpad-src.zip` daxilində deyil: bütün mənbə kodu birbaşa 
 - **Lokalizasiya**: Azərbaycan, Türk, English, Русский (276 açar, tam parity).
 - **Animasiyalı təcrübə**: animasiyalı splash (loqo/ad/şüar/versiya + irəliləyiş), splash → redaktor keçidi, səhifə keçidləri (`PageTransitionsTheme`), tema dəyişikliyi animasiyası, tab və folding/edit keçidləri. `MediaQuery.disableAnimations` (hərəkəti azaltma) tam dəstəklənir. Hərəkət token-ları: `AppMotion`.
 - **Session restore**: açıq tablar və redaktə parametrləri `SharedPreferences`-də saxlanılır.
-- **Versiya**: `0.7.1+7` (splash, About və `pubspec.yaml`-da sinxron).
+- **Versiya**: `1.0.0+1` (splash, About və `pubspec.yaml`-da sinxron).
 
 ## Texnologiyalar
 
@@ -100,8 +100,17 @@ Nəticə: `build/app/outputs/flutter-apk/app-release.apk`.
 2. Android layihəsini generasiya edir və overlay/manifest dəyişikliklərini tətbiq edir;
 3. `flutter pub get` və `flutter build apk --release` işlədir;
 4. **`STKPad++-Mobile-Release-APK`** adlı artifact yaradır (30 gün saxlanılır).
+5. `v*` teqi (məs. `v1.0.0`) push olunanda həmçinin **GitHub Releases** səhifəsində `STKPad++-Mobile-release.apk` və `SHA256SUMS.txt` faylları ilə release yaradır.
 
-Artifact-ı **Actions → son run → Artifacts** bölməsindən yükləmək olar. Ətraflı: [`DISTRIBUTION.md`](DISTRIBUTION.md).
+Artifact-ı **Actions → son run → Artifacts**, release-i isə **Releases** bölməsindən yükləmək olar. Mindən əvvəl:
+
+```bash
+git tag -a v1.0.0 -m "STKPad++ Mobile 1.0.0"
+git push origin main
+git push origin v1.0.0
+```
+
+Push etdikdən ~5–10 dəqiqə sonra APK **Releases → STKPad++ Mobile 1.0.0 → Assets** bölməsində hazır olur. Ətraflı: [`DISTRIBUTION.md`](DISTRIBUTION.md).
 
 ## Layihə strukturu
 
@@ -194,7 +203,7 @@ Yayımdan əvvəl və açıq paylaşım üçün vacib sənədlər:
 - [`CONTRIBUTING.md`](CONTRIBUTING.md) və
   [`CODE_OF_CONDUCT.md`](CODE_OF_CONDUCT.md) — töhfə qaydaları və davranış
   kodeksi.
-- [`CHANGELOG.md`](CHANGELOG.md) — 0.7.1 buraxılış qeydləri.
+- [`CHANGELOG.md`](CHANGELOG.md) — 1.0.0 buraxılış qeydləri.
 - [`DISTRIBUTION.md`](DISTRIBUTION.md) — yayım modeli, APK build və release
   checklist-i.
 

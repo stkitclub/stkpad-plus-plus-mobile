@@ -1,7 +1,7 @@
 name: stkpad_mobile
 description: STKPad++ Mobile — Notepad++-inspired mobile IDE and code editor for IT Club (STK / ADNSU).
 publish_to: "none"
-version: 0.7.1+7
+version: 1.0.0+1
 
 environment:
   sdk: ">=3.3.0 <4.0.0"

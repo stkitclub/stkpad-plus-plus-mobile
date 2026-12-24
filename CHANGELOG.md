@@ -4,6 +4,22 @@ Bütün əhəmiyyətli dəyişikliklər bu faylda qeyd olunur. Format
 [Keep a Changelog](https://keepachangelog.com/) prinsipinə əsaslanır, versiya
 nömrəsi [Semantic Versioning](https://semver.org/) izləyir.
 
+## [1.0.0] — 2026-12-25
+
+İlk stabil açıq mənbə buraxılışı — GitHub Releases vasitəsilə APK olaraq
+yayımlanır.
+
+- Versiya `1.0.0+1` (`pubspec.yaml`, `AppBrand.appVersion`,
+  `AppBrand.buildNumber`).
+- Animasiyalı splash və keçidlər, offline redaktor, 17 dil, 4 dilli interfeys,
+  SAF ilə yerində redaktə, Open-With/Share, UTF-32, folding və böyük fayl
+  vurğulaması 0.7.1-dəki bütün düzəlişlərlə birlikdə.
+- Hüquqi paket tamdır: MIT `LICENSE`, `THIRD_PARTY_NOTICES.md`, `PRIVACY.md`,
+  `SECURITY.md`, `CONTRIBUTING.md`, `CODE_OF_CONDUCT.md`; tətbiqdə açıq mənbə
+  lisenziyaları ekranı.
+- GitHub Actions: `v*` teqi push olunanda APK build edilir, SHA-256 yoxlama
+  faylı ilə birlikdə GitHub Release-ə əlavə olunur.
+
 ## [0.7.1] — 2026-12-25
 
 İlk açıq mənbə, yayıma hazır buraxılış.

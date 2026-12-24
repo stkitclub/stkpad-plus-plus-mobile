@@ -40,7 +40,7 @@ flutter test --no-pub
 
 ## Reporting bugs
 
-Include the app version (0.7.1+7 or as shown in About), Android version,
+Include the app version (1.0.0+1 or as shown in About), Android version,
 device model, exact steps, expected vs. actual result, and a minimal example
 file when relevant. Screenshots are welcome.
 

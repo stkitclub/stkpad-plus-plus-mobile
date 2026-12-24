@@ -69,10 +69,10 @@ void main() {
       expect(license, contains('THE SOFTWARE IS PROVIDED "AS IS"'));
     });
 
-    test('version 0.7.1 is consistent across pubspec, brand and CHANGELOG', () {
+    test('version 1.0.0 is consistent across pubspec, brand and CHANGELOG', () {
       final pubspec = _read('pubspec.yaml');
       expect(pubspec, contains('version: ${AppBrand.appVersion}+${AppBrand.buildNumber}'));
-      expect(AppBrand.appVersion, '0.7.1');
+      expect(AppBrand.appVersion, '1.0.0');
       expect(AppBrand.buildNumber, greaterThan(0));
 
       final changelog = _read('CHANGELOG.md');
@@ -80,10 +80,10 @@ void main() {
           .firstMatch(changelog);
       expect(heading, isNotNull);
       expect(heading!.group(1), AppBrand.appVersion);
-      expect(changelog, contains('## [0.7.1]'));
+      expect(changelog, contains('## [1.0.0]'));
 
       final readme = _read('README.md');
-      expect(readme, contains('0.7.1'));
+      expect(readme, contains('1.0.0'));
     });
 
     test('every direct pubspec dependency is attributed in THIRD_PARTY_NOTICES', () {
@@ -115,7 +115,7 @@ void main() {
       expect(notices, contains('Mozilla Public License 2.0'));
       expect(notices, contains('Notepad++'));
       expect(notices, contains('IT Club STK'));
-      expect(notices, contains('0.7.1+7'));
+      expect(notices, contains('1.0.0+1'));
     });
 
     test('privacy policy promises offline/no-telemetry behaviour', () {
@@ -124,7 +124,7 @@ void main() {
       expect(privacy.toLowerCase(), contains('does not collect'));
       expect(privacy.toLowerCase(), contains('no analytics'));
       expect(privacy, contains('Storage Access Framework'));
-      expect(privacy, contains('0.7.1'));
+      expect(privacy, contains('1.0.0'));
     });
 
     test('Android build scripts never request the INTERNET permission', () {
@@ -171,7 +171,7 @@ void main() {
       expect(readme, contains('185 test'));
       expect(readme, contains('Versiya'));
       final distribution = _read('DISTRIBUTION.md');
-      expect(distribution, contains('0.7.1+7'));
+      expect(distribution, contains('1.0.0+1'));
       expect(distribution, contains('THIRD_PARTY_NOTICES.md'));
       expect(distribution, contains('185 unit + widget + release tests'));
     });
