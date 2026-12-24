@@ -1,0 +1,52 @@
+import 'package:material_ui/material_ui.dart';
+import 'package:cupertino_ui/cupertino_ui.dart' show GlobalCupertinoLocalizations;
+import 'package:flutter_localizations/flutter_localizations.dart'
+    show GlobalWidgetsLocalizations;
+import 'package:provider/provider.dart';
+import 'core/l10n/app_localizations.dart';
+import 'core/l10n/app_settings_controller.dart';
+import 'core/services/workspace_controller.dart';
+import 'features/editor/editor_screen.dart';
+
+Future<void> main() async {
+  WidgetsFlutterBinding.ensureInitialized();
+  final settings = AppSettingsController();
+  await settings.loadSaved();
+
+  final workspace = WorkspaceController();
+  await workspace.initialize(restoreSession: settings.restoreSession);
+
+  runApp(
+    MultiProvider(
+      providers: [
+        ChangeNotifierProvider<AppSettingsController>.value(value: settings),
+        ChangeNotifierProvider<WorkspaceController>.value(value: workspace),
+      ],
+      child: const STKPadApp(),
+    ),
+  );
+}
+
+class STKPadApp extends StatelessWidget {
+  const STKPadApp({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    final settings = context.watch<AppSettingsController>();
+
+    return MaterialApp(
+      debugShowCheckedModeBanner: false,
+      onGenerateTitle: (context) => AppLocalizations.of(context).tr('app.name'),
+      theme: settings.themeData,
+      locale: settings.locale,
+      supportedLocales: AppLocalizations.supportedLocales,
+      localizationsDelegates: const [
+        AppLocalizations.delegate,
+        GlobalMaterialLocalizations.delegate,
+        GlobalWidgetsLocalizations.delegate,
+        GlobalCupertinoLocalizations.delegate,
+      ],
+      home: const EditorScreen(),
+    );
+  }
+}

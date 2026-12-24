@@ -1,0 +1,34 @@
+# Flutter / Dart
+.dart_tool/
+.packages
+.pub/
+.pub-cache/
+build/
+build_src/
+dist/
+*.iml
+.idea/
+.vscode/
+
+# Generated platform folders (created locally by scripts/prepare_android.sh)
+/android/
+/ios/
+/linux/
+/macos/
+/windows/
+/web/
+
+# Android signing / secrets
+key.properties
+*.jks
+*.keystore
+
+# Build & packaging output
+*.apk
+*.aab
+*.ipa
+stkpad-src.zip
+
+# OS files
+.DS_Store
+Thumbs.db

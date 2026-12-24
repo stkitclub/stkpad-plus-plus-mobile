@@ -1,0 +1,597 @@
+import 'dart:async';
+import 'dart:convert';
+import 'dart:io';
+import 'package:file_picker/file_picker.dart';
+import 'package:flutter/foundation.dart';
+import 'package:path_provider/path_provider.dart';
+import 'package:share_plus/share_plus.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+import '../encoding/text_encodings.dart';
+import '../models/editor_tab.dart';
+import '../syntax/language_spec.dart';
+import '../tools/path_utils.dart';
+
+/// Manages the multi-tab workspace, file I/O (local + SAF), encodings, and session persistence.
+class WorkspaceController extends ChangeNotifier {
+  static const String _sessionKey = 'stkpad_session_tabs';
+  static const String _activeTabKey = 'stkpad_active_tab_id';
+  static const String _recentKey = 'stkpad_recent_files';
+
+  final List<EditorTab> tabs = [];
+  final List<String> recentPaths = [];
+  int activeIndex = 0;
+  int _untitledCounter = 1;
+  int _idCounter = 0;
+
+  Timer? _persistTimer;
+  bool _writing = false;
+  bool _writePending = false;
+
+  EditorTab? get activeTab =>
+      tabs.isEmpty ? null : tabs[activeIndex.clamp(0, tabs.length - 1)];
+
+  String _workspaceDisplayPath = 'Download/STKPadWorkspace/';
+  String get workspaceDisplayPath => _workspaceDisplayPath;
+
+  /// Resolves Download/STKPadWorkspace/ on Android when writable,
+  /// cleanly falling back to app documents if Scoped Storage restricts direct access.
+  Future<Directory> getWorkspaceDir() async {
+    if (Platform.isAndroid) {
+      const publicPath = '/storage/emulated/0/Download/STKPadWorkspace';
+      final candidate = Directory(publicPath);
+      try {
+        if (!await candidate.exists()) {
+          await candidate.create(recursive: true);
+        }
+        final probe = File('${candidate.path}/.stkpad_probe');
+        await probe.writeAsString('ok', flush: true);
+        if (await probe.exists()) {
+          await probe.delete();
+        }
+        _workspaceDisplayPath = 'Download/STKPadWorkspace/';
+        return candidate;
+      } catch (_) {
+        // Fallback under Android 11+ Scoped Storage restrictions
+      }
+    }
+    final docs = await getApplicationDocumentsDirectory();
+    final fallback = Directory('${docs.path}/STKPadWorkspace');
+    if (!await fallback.exists()) {
+      await fallback.create(recursive: true);
+    }
+    _workspaceDisplayPath = 'AppFiles/STKPadWorkspace/';
+    return fallback;
+  }
+
+  Future<void> initialize({required bool restoreSession}) async {
+    final SharedPreferences prefs;
+    try {
+      prefs = await SharedPreferences.getInstance();
+    } catch (_) {
+      if (tabs.isEmpty) _createWelcomeTab();
+      notifyListeners();
+      return;
+    }
+    final savedRecent = prefs.getStringList(_recentKey);
+    if (savedRecent != null) {
+      recentPaths
+        ..clear()
+        ..addAll(savedRecent);
+    }
+
+    if (restoreSession) {
+      final rawSession = prefs.getString(_sessionKey);
+      if (rawSession != null && rawSession.isNotEmpty) {
+        try {
+          final list = json.decode(rawSession) as List<dynamic>;
+          for (final item in list) {
+            if (item is Map<String, dynamic>) {
+              tabs.add(EditorTab.fromSessionJson(item));
+            }
+          }
+          final savedId = prefs.getString(_activeTabKey);
+          final idx = tabs.indexWhere((t) => t.id == savedId);
+          activeIndex = idx >= 0 ? idx : 0;
+        } catch (_) {
+          tabs.clear();
+        }
+      }
+    }
+
+    // Restored untitled tabs must not collide with newly generated names.
+    var maxUntitled = 0;
+    for (final t in tabs) {
+      final m = RegExp(r'^untitled_(\d+)\.').firstMatch(t.title);
+      if (m != null) {
+        final n = int.tryParse(m.group(1)!) ?? 0;
+        if (n > maxUntitled) maxUntitled = n;
+      }
+    }
+    _untitledCounter = maxUntitled + 1;
+
+    if (tabs.isEmpty) {
+      _createWelcomeTab();
+    }
+    notifyListeners();
+  }
+
+  void _createWelcomeTab() {
+    final tab = EditorTab(
+      id: _nextId(),
+      title: 'welcome.py',
+      language: CodeLanguage.python,
+      initialContent: '''# STKPad++ Mobile — IT Club (ADNSU nəzdində STK)
+# "Texnologiya hər kəs üçün!"
+
+def greet(club: str = "IT Club STK") -> str:
+    message = f"Welcome to STKPad++ Mobile ({club})!"
+    print(message)
+    return message
+
+if __name__ == "__main__":
+    greet()
+''',
+    );
+    tabs.add(tab);
+    activeIndex = 0;
+  }
+
+  String _nextId() => '${DateTime.now().microsecondsSinceEpoch}_${_idCounter++}';
+
+  EditorTab newTab({
+    String? title,
+    String content = '',
+    CodeLanguage language = CodeLanguage.plainText,
+    AppEncoding encoding = AppEncoding.utf8,
+    String? filePath,
+    String? lineEnding,
+  }) {
+    String name;
+    if (title != null) {
+      name = title;
+    } else {
+      do {
+        name = 'untitled_${_untitledCounter++}.${language.defaultExtension}';
+      } while (tabs.any((t) => t.title == name));
+    }
+    final tab = EditorTab(
+      id: _nextId(),
+      title: name,
+      initialContent: content,
+      filePath: filePath,
+      encoding: encoding,
+      language: language == CodeLanguage.plainText && filePath != null
+          ? CodeLanguageX.detectFromFileName(name)
+          : language,
+      lineEnding: lineEnding ?? EditorTab.detectLineEnding(content),
+    );
+    tabs.add(tab);
+    activeIndex = tabs.length - 1;
+    persistSession();
+    notifyListeners();
+    return tab;
+  }
+
+  void selectTab(int index) {
+    if (index < 0 || index >= tabs.length) return;
+    if (activeIndex == index) return;
+    activeIndex = index;
+    persistSession();
+    notifyListeners();
+  }
+
+  void togglePin(int index) {
+    if (index < 0 || index >= tabs.length) return;
+    tabs[index].isPinned = !tabs[index].isPinned;
+    _sortPinnedFirst();
+    persistSession();
+    notifyListeners();
+  }
+
+  void _sortPinnedFirst() {
+    final currentId = activeTab?.id;
+    final pinned = tabs.where((t) => t.isPinned).toList();
+    final unpinned = tabs.where((t) => !t.isPinned).toList();
+    tabs
+      ..clear()
+      ..addAll(pinned)
+      ..addAll(unpinned);
+    if (currentId != null) {
+      final idx = tabs.indexWhere((t) => t.id == currentId);
+      if (idx >= 0) activeIndex = idx;
+    }
+  }
+
+  void reorderTab(int oldIndex, int newIndex) {
+    if (oldIndex < 0 || oldIndex >= tabs.length) return;
+    if (newIndex < 0) newIndex = 0;
+    if (newIndex >= tabs.length) newIndex = tabs.length - 1;
+    if (oldIndex == newIndex) return;
+    final activeId = activeTab?.id;
+    final item = tabs.removeAt(oldIndex);
+    tabs.insert(newIndex, item);
+    if (activeId != null) {
+      activeIndex = tabs.indexWhere((t) => t.id == activeId);
+    }
+    persistSession();
+    notifyListeners();
+  }
+
+  void duplicateTab(int index) {
+    if (index < 0 || index >= tabs.length) return;
+    final src = tabs[index];
+    final base = 'copy_${src.title}';
+    var copyTitle = base;
+    var suffix = 2;
+    while (tabs.any((t) => t.title == copyTitle)) {
+      copyTitle = '${base}_$suffix';
+      suffix++;
+    }
+    newTab(
+      title: copyTitle,
+      content: src.content,
+      language: src.language,
+      encoding: src.encoding,
+      lineEnding: src.lineEnding,
+    );
+  }
+
+  /// Renames a tab; renames the backing file (if it exists) without overwriting.
+  Future<void> renameTab(int index, String newName) async {
+    if (index < 0 || index >= tabs.length || newName.trim().isEmpty) return;
+    final tab = tabs[index];
+    final safe = PathUtils.sanitizeFileName(newName.trim(), fallback: '');
+    if (safe.isEmpty || safe == tab.title) return;
+
+    if (tab.filePath != null) {
+      final file = File(tab.filePath!);
+      if (await file.exists()) {
+        final newPath =
+            '${file.parent.path}${Platform.pathSeparator}$safe';
+        if (PathUtils.normalize(newPath) != PathUtils.normalize(file.path)) {
+          if (await File(newPath).exists() ||
+              await Directory(newPath).exists()) {
+            throw FileSystemException('A file or folder with that name exists', newPath);
+          }
+          final renamed = await file.rename(newPath);
+          tab.filePath = renamed.path;
+          await _addRecent(renamed.path);
+        }
+      }
+    }
+    tab.title = safe;
+    tab.setLanguage(CodeLanguageX.detectFromFileName(safe));
+    persistSession();
+    notifyListeners();
+  }
+
+  void closeTab(int index) {
+    if (index < 0 || index >= tabs.length) return;
+    final currentId = activeTab?.id;
+    final removed = tabs.removeAt(index);
+    removed.dispose();
+    if (tabs.isEmpty) {
+      newTab(title: 'untitled.txt');
+      return;
+    }
+    if (currentId != null && currentId != removed.id) {
+      final idx = tabs.indexWhere((t) => t.id == currentId);
+      activeIndex = idx >= 0 ? idx : index.clamp(0, tabs.length - 1);
+    } else {
+      activeIndex = index.clamp(0, tabs.length - 1);
+    }
+    persistSession();
+    notifyListeners();
+  }
+
+  void closeOtherTabs(int keepIndex) {
+    if (keepIndex < 0 || keepIndex >= tabs.length) return;
+    final keep = tabs[keepIndex];
+    final toKeep = tabs.where((t) => t == keep || t.isPinned).toList();
+    for (final t in tabs) {
+      if (!toKeep.contains(t)) t.dispose();
+    }
+    tabs
+      ..clear()
+      ..addAll(toKeep);
+    activeIndex = tabs.indexOf(keep).clamp(0, tabs.length - 1);
+    persistSession();
+    notifyListeners();
+  }
+
+  /// Returns tabs (excluding pinned) that would be closed by "Close Saved".
+  List<EditorTab> closableSavedTabs() =>
+      tabs.where((t) => !t.isDirty && !t.isPinned).toList();
+
+  void closeSavedTabs() {
+    final activeId = activeTab?.id;
+    final toKeep = tabs.where((t) => t.isDirty || t.isPinned).toList();
+    if (toKeep.length == tabs.length) return;
+    for (final t in tabs) {
+      if (!toKeep.contains(t)) t.dispose();
+    }
+    tabs
+      ..clear()
+      ..addAll(toKeep);
+    if (tabs.isEmpty) {
+      newTab(title: 'untitled.txt');
+      return;
+    }
+    final idx = tabs.indexWhere((t) => t.id == activeId);
+    activeIndex = idx >= 0 ? idx : 0;
+    persistSession();
+    notifyListeners();
+  }
+
+  void closeAllTabs() {
+    for (final t in tabs) {
+      t.dispose();
+    }
+    tabs.clear();
+    newTab(title: 'untitled.txt');
+  }
+
+  Future<EditorTab?> openLocalFile(String path, {AppEncoding? forceEncoding}) async {
+    final existingIdx = tabs.indexWhere((t) => t.filePath == path);
+    if (existingIdx >= 0 && forceEncoding == null) {
+      selectTab(existingIdx);
+      return tabs[existingIdx];
+    }
+
+    final file = File(path);
+    if (!await file.exists()) return null;
+    final bytes = await file.readAsBytes();
+    final encoding = forceEncoding ?? TextEncodingCodec.detectBom(bytes);
+    final rawText = TextEncodingCodec.decode(bytes, encoding);
+    // Detect the line ending BEFORE normalization, otherwise CRLF/CR is lost.
+    final ending = EditorTab.detectLineEnding(rawText);
+    final decoded = rawText.replaceAll('\r\n', '\n').replaceAll('\r', '\n');
+    final name = path.split(Platform.pathSeparator).last;
+
+    if (existingIdx >= 0 && forceEncoding != null) {
+      final t = tabs[existingIdx];
+      t.encoding = forceEncoding;
+      t.lineEnding = ending;
+      t.replaceText(decoded, cursorOffset: 0, markDirty: false);
+      selectTab(existingIdx);
+      return t;
+    }
+
+    final tab = newTab(
+      title: name,
+      content: decoded,
+      filePath: path,
+      encoding: encoding,
+      language: CodeLanguageX.detectFromFileName(name),
+      lineEnding: ending,
+    );
+    tab.markSaved();
+    await _addRecent(path);
+    persistSession();
+    notifyListeners();
+    return tab;
+  }
+
+  String _applyLineEnding(String text, String lineEnding) {
+    final lf = text.replaceAll('\r\n', '\n').replaceAll('\r', '\n');
+    switch (lineEnding) {
+      case 'CRLF':
+        return lf.replaceAll('\n', '\r\n');
+      case 'CR':
+        return lf.replaceAll('\n', '\r');
+      default:
+        return lf;
+    }
+  }
+
+  void convertLineEnding(EditorTab tab, String newEnding) {
+    if (tab.isReadOnly || tab.lineEnding == newEnding) return;
+    tab.lineEnding = newEnding;
+    tab.isDirty = true;
+    persistSession();
+    notifyListeners();
+  }
+
+  Future<bool> saveTab(EditorTab tab) async {
+    if (tab.isReadOnly) return false;
+    if (tab.filePath == null) {
+      final dir = await getWorkspaceDir();
+      var safeName = PathUtils.sanitizeFileName(tab.title);
+      // Avoid clobbering a different open tab's file.
+      final usedByOther = tabs.where((t) => t != tab && t.filePath != null).map(
+            (t) => PathUtils.normalize(t.filePath!),
+          );
+      final dot = safeName.lastIndexOf('.');
+      final stem = dot > 0 ? safeName.substring(0, dot) : safeName;
+      final ext = dot > 0 ? safeName.substring(dot) : '';
+      var candidate = '${dir.path}${Platform.pathSeparator}$safeName';
+      var n = 2;
+      while (usedByOther.contains(PathUtils.normalize(candidate)) ||
+          await File(candidate).exists() ||
+          await Directory(candidate).exists()) {
+        safeName = '${stem}_$n$ext';
+        candidate = '${dir.path}${Platform.pathSeparator}$safeName';
+        n++;
+      }
+      tab.filePath = candidate;
+    }
+    final file = File(tab.filePath!);
+    if (!await file.parent.exists()) {
+      await file.parent.create(recursive: true);
+    }
+    final bytes = TextEncodingCodec.encode(
+      _applyLineEnding(tab.content, tab.lineEnding),
+      tab.encoding,
+    );
+    await file.writeAsBytes(bytes, flush: true);
+    tab.markSaved();
+    await _addRecent(file.path);
+    persistSession();
+    notifyListeners();
+    return true;
+  }
+
+  Future<void> saveAllTabs() async {
+    for (final tab in List<EditorTab>.from(tabs)) {
+      if (tab.isDirty) {
+        await saveTab(tab);
+      }
+    }
+  }
+
+  /// Import any file via Android Storage Access Framework (SAF).
+  Future<EditorTab?> importViaSaf() async {
+    final result = await FilePicker.platform.pickFiles(
+      type: FileType.any,
+      withData: true,
+    );
+    if (result == null || result.files.isEmpty) return null;
+    final picked = result.files.first;
+    Uint8List? bytes = picked.bytes;
+    if (bytes == null && picked.path != null) {
+      bytes = await File(picked.path!).readAsBytes();
+    }
+    if (bytes == null) return null;
+
+    final encoding = TextEncodingCodec.detectBom(bytes);
+    final rawText = TextEncodingCodec.decode(bytes, encoding);
+    final ending = EditorTab.detectLineEnding(rawText);
+    final normalized = rawText.replaceAll('\r\n', '\n').replaceAll('\r', '\n');
+
+    final tab = newTab(
+      title: picked.name,
+      content: normalized,
+      filePath: picked.path,
+      encoding: encoding,
+      language: CodeLanguageX.detectFromFileName(picked.name),
+      lineEnding: ending,
+    );
+    tab.markSaved();
+    if (picked.path != null) await _addRecent(picked.path!);
+    persistSession();
+    notifyListeners();
+    return tab;
+  }
+
+  /// Export the active tab via SAF save dialog (with share sheet fallback).
+  Future<bool> exportViaSaf(EditorTab tab) async {
+    final bytes = TextEncodingCodec.encode(
+      _applyLineEnding(tab.content, tab.lineEnding),
+      tab.encoding,
+    );
+    final safeName = PathUtils.sanitizeFileName(tab.title);
+    try {
+      final savedPath = await FilePicker.platform.saveFile(
+        dialogTitle: safeName,
+        fileName: safeName,
+        bytes: bytes,
+      );
+      if (savedPath != null && savedPath.isNotEmpty) {
+        tab.filePath = savedPath;
+        tab.markSaved();
+        persistSession();
+        notifyListeners();
+        return true;
+      }
+      return false;
+    } catch (_) {
+      if (tab.filePath != null && await File(tab.filePath!).exists()) {
+        await Share.shareXFiles([XFile(tab.filePath!)], text: safeName);
+        return true;
+      }
+      final tempDir = await getTemporaryDirectory();
+      final tempFile = File('${tempDir.path}${Platform.pathSeparator}$safeName');
+      await tempFile.writeAsBytes(bytes, flush: true);
+      await Share.shareXFiles([XFile(tempFile.path)], text: safeName);
+      return true;
+    }
+  }
+
+  Future<void> convertEncoding(EditorTab tab, AppEncoding newEncoding) async {
+    if (tab.isReadOnly || tab.encoding == newEncoding) return;
+    tab.encoding = newEncoding;
+    tab.isDirty = true;
+    persistSession();
+    notifyListeners();
+  }
+
+  Future<void> reopenWithEncoding(EditorTab tab, AppEncoding newEncoding) async {
+    if (tab.filePath != null && await File(tab.filePath!).exists()) {
+      await openLocalFile(tab.filePath!, forceEncoding: newEncoding);
+    } else {
+      // Re-encode current bytes and decode with requested charset
+      final bytes = TextEncodingCodec.encode(tab.content, tab.encoding);
+      tab.encoding = newEncoding;
+      tab.replaceText(
+        TextEncodingCodec.decode(bytes, newEncoding),
+        cursorOffset: 0,
+        markDirty: false,
+      );
+      persistSession();
+      notifyListeners();
+    }
+  }
+
+  Future<void> _addRecent(String path) async {
+    recentPaths.remove(path);
+    recentPaths.insert(0, path);
+    if (recentPaths.length > 20) {
+      recentPaths.removeRange(20, recentPaths.length);
+    }
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      await prefs.setStringList(_recentKey, recentPaths);
+    } catch (_) {
+      // Recent list is best-effort.
+    }
+  }
+
+  /// Debounced, serialized session persistence (default 450 ms after last edit).
+  Future<void> persistSession({bool immediate = false}) {
+    if (immediate) {
+      _persistTimer?.cancel();
+      _persistTimer = null;
+      return _writeSession();
+    }
+    _persistTimer?.cancel();
+    _persistTimer = Timer(const Duration(milliseconds: 450), _writeSession);
+    return Future.value();
+  }
+
+  Future<void> _writeSession() async {
+    _writePending = true;
+    if (_writing) return;
+    _writing = true;
+    try {
+      while (_writePending) {
+        _writePending = false;
+        try {
+          final prefs = await SharedPreferences.getInstance();
+          final data = tabs.map((t) => t.toSessionJson()).toList();
+          await prefs.setString(_sessionKey, json.encode(data));
+          final active = activeTab;
+          if (active != null) {
+            await prefs.setString(_activeTabKey, active.id);
+          }
+        } catch (_) {
+          // Skip if prefs are unavailable or payload exceeds limits.
+        }
+      }
+    } finally {
+      _writing = false;
+    }
+  }
+
+  void notifyTabUpdated() {
+    notifyListeners();
+  }
+
+  @override
+  void dispose() {
+    _persistTimer?.cancel();
+    for (final t in tabs) {
+      t.dispose();
+    }
+    super.dispose();
+  }
+}

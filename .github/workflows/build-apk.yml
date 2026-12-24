@@ -15,23 +15,18 @@ jobs:
       - name: Checkout repository
         uses: actions/checkout@v7
 
-      - name: Extract clean snapshot (stkpad-src.zip) into isolated build dir
+      - name: Stage clean source snapshot into isolated build dir
         shell: bash
         run: |
           rm -rf build_src
           mkdir -p build_src
-          if [ -f "stkpad-src.zip" ]; then
-            echo "Extracting canonical snapshot stkpad-src.zip..."
-            unzip -qo "stkpad-src.zip" -d build_src
-          else
-            echo "stkpad-src.zip not found; copying repo files instead."
-            shopt -s dotglob
-            for item in *; do
-              [ "$item" = "build_src" ] && continue
-              [ "$item" = ".git" ] && continue
-              cp -r "$item" build_src/
-            done
-          fi
+          shopt -s dotglob
+          for item in *; do
+            [ "$item" = "build_src" ] && continue
+            [ "$item" = ".git" ] && continue
+            [ "$item" = "dist" ] && continue
+            cp -r "$item" build_src/
+          done
           ls -la build_src
 
       - name: Set up Java 21
@@ -107,6 +102,12 @@ jobs:
       - name: Fetch Dart packages
         working-directory: build_src
         run: flutter pub get
+
+      - name: Static analysis and tests
+        working-directory: build_src
+        run: |
+          flutter analyze --no-pub
+          flutter test --no-pub
 
       - name: Ensure plugin compileSdk >= 36 for Flutter 3.50+
         shell: bash

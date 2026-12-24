@@ -1,0 +1,38 @@
+name: stkpad_mobile
+description: STKPad++ Mobile — Notepad++-inspired mobile IDE and code editor for IT Club (STK / ADNSU).
+publish_to: "none"
+version: 0.4.0+4
+
+environment:
+  sdk: ">=3.3.0 <4.0.0"
+
+dependencies:
+  flutter:
+    sdk: flutter
+  material_ui: ^1.14.0
+  cupertino_ui: ^1.1.8
+  flutter_localizations:
+    sdk: flutter
+  shared_preferences: ^2.3.2
+  provider: ^6.1.2
+  file_picker: ^10.3.10
+  path_provider: ^2.1.4
+  flutter_markdown_plus: ^1.1.0
+  webview_flutter: ^4.10.0
+  share_plus: ^10.1.2
+  crypto: ^3.0.6
+
+dev_dependencies:
+  flutter_test:
+    sdk: flutter
+  flutter_lints: ^4.0.0
+  path_provider_platform_interface: ^2.1.2
+
+flutter:
+  uses-material-design: true
+  assets:
+    - assets/l10n/az.json
+    - assets/l10n/tr.json
+    - assets/l10n/en.json
+    - assets/l10n/ru.json
+    - assets/branding/

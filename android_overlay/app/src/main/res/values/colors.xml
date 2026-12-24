@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="ic_launcher_background">#000B26</color>
+    <color name="stk_navy">#000B26</color>
+    <color name="stk_blue">#0071FE</color>
+    <color name="stk_light_blue">#4BC8FE</color>
+    <color name="stk_off_white">#F7F8FC</color>
+</resources>
