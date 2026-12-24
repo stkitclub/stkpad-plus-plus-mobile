@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 import '../theme/app_themes.dart';
 import 'language_spec.dart';
+import 'syntax_tokenizer.dart';
 
 /// Whether a `//`, `#` or `--` token is a real line comment in [language].
 /// CSS `#hex` is not a comment, C/C++ `#include` is a preprocessor directive,
@@ -34,8 +35,9 @@ bool isBlockCommentToken(CodeLanguage language, String token) {
   return false;
 }
 
-/// Custom TextEditingController providing fast, regex-driven syntax highlighting,
-/// bracket pair matching, and live active search match highlighting.
+/// Custom TextEditingController providing fast, token-based syntax
+/// highlighting, bracket pair matching, and live active search match
+/// highlighting.
 class SyntaxHighlightingController extends TextEditingController {
   SyntaxHighlightingController({
     super.text,
@@ -53,6 +55,11 @@ class SyntaxHighlightingController extends TextEditingController {
   bool searchCaseSensitive;
   bool searchRegex;
   bool searchWholeWord;
+
+  // Token cache so cursor moves / selection changes do not retokenize.
+  String? _cachedSource;
+  CodeLanguage? _cachedLanguage;
+  List<SyntaxToken> _cachedTokens = const [];
 
   bool get hasSearchHighlight =>
       searchHighlight != null && searchHighlight!.isNotEmpty;
@@ -76,15 +83,70 @@ class SyntaxHighlightingController extends TextEditingController {
     notifyListeners();
   }
 
-  static final RegExp _tokenMaster = RegExp(
-    r'(?<blockComment>/\*[\s\S]*?\*/|<!--[\s\S]*?-->)|'
-    r'(?<lineComment>//[^\n]*|#[^\n]*|--[^\n]*)|'
-    r'(?<string>"(?:\\.|[^"\\])*"|' "'" r"(?:\\.|[^'\\])*'" r'|`(?:\\.|[^`\\])*`)|'
-    r'(?<tag></?[A-Za-z][A-Za-z0-9\-]*)|'
-    r'(?<number>\b0x[0-9a-fA-F]+\b|\b\d+(?:\.\d+)?\b)|'
-    r'(?<word>\b[A-Za-z_][A-Za-z0-9_]*\b)',
-    multiLine: true,
-  );
+  List<SyntaxToken> _tokensFor(CodeLanguage lang, String source) {
+    if (_cachedLanguage == lang && _cachedSource == source) {
+      return _cachedTokens;
+    }
+    final tokens = tokenizeSyntax(lang, source);
+    _cachedLanguage = lang;
+    _cachedSource = source;
+    _cachedTokens = tokens;
+    return tokens;
+  }
+
+  TextStyle _styleFor(
+    SyntaxTokenKind kind,
+    TextStyle base,
+    CodeSyntaxPalette palette,
+  ) {
+    switch (kind) {
+      case SyntaxTokenKind.plain:
+        return base.copyWith(color: palette.plainText);
+      case SyntaxTokenKind.comment:
+        return base.copyWith(
+          color: palette.comment,
+          fontStyle: FontStyle.italic,
+        );
+      case SyntaxTokenKind.keyword:
+        return base.copyWith(
+          color: palette.keyword,
+          fontWeight: FontWeight.w600,
+        );
+      case SyntaxTokenKind.heading:
+        return base.copyWith(
+          color: palette.keyword,
+          fontWeight: FontWeight.w700,
+        );
+      case SyntaxTokenKind.string:
+        return base.copyWith(color: palette.string);
+      case SyntaxTokenKind.number:
+        return base.copyWith(color: palette.number);
+      case SyntaxTokenKind.typeName:
+      case SyntaxTokenKind.key:
+      case SyntaxTokenKind.variable:
+        return base.copyWith(color: palette.typeName);
+      case SyntaxTokenKind.bold:
+        return base.copyWith(
+          color: palette.typeName,
+          fontWeight: FontWeight.w600,
+        );
+      case SyntaxTokenKind.functionName:
+      case SyntaxTokenKind.attribute:
+        return base.copyWith(color: palette.functionName);
+      case SyntaxTokenKind.link:
+        return base.copyWith(
+          color: palette.functionName,
+          decoration: TextDecoration.underline,
+        );
+      case SyntaxTokenKind.operator:
+        return base.copyWith(color: palette.operator);
+      case SyntaxTokenKind.tag:
+        return base.copyWith(
+          color: palette.keyword,
+          fontWeight: FontWeight.w600,
+        );
+    }
+  }
 
   static const Map<String, String> _openToClose = {
     '(': ')',
@@ -99,48 +161,61 @@ class SyntaxHighlightingController extends TextEditingController {
     '>': '<',
   };
 
-  static bool _isAtLineStart(String source, int index) {
-    for (var i = index - 1; i >= 0; i--) {
-      final ch = source[i];
-      if (ch == '\n') return true;
-      if (ch != ' ' && ch != '\t') return false;
-    }
-    return true;
-  }
-
-  Set<int> _findBracketMatchIndices() {
+  Set<int> _findBracketMatchIndices(List<SyntaxToken> tokens) {
     final sel = value.selection;
     if (!sel.isValid || !sel.isCollapsed || text.isEmpty) return const {};
     final pos = sel.baseOffset;
 
-    int? probe;
-    if (pos < text.length &&
-        (_openToClose.containsKey(text[pos]) ||
-            _closeToOpen.containsKey(text[pos]))) {
-      probe = pos;
-    } else if (pos > 0 &&
-        (_openToClose.containsKey(text[pos - 1]) ||
-            _closeToOpen.containsKey(text[pos - 1]))) {
-      probe = pos - 1;
+    // Only brackets tokenized as operators count: brackets inside comments or
+    // strings never participate in matching.
+    final brackets = <({int pos, String ch})>[];
+    for (final token in tokens) {
+      if (token.kind != SyntaxTokenKind.operator) continue;
+      for (var i = token.start; i < token.end; i++) {
+        final ch = text[i];
+        if (_openToClose.containsKey(ch) || _closeToOpen.containsKey(ch)) {
+          brackets.add((pos: i, ch: ch));
+        }
+      }
     }
-    if (probe == null) return const {};
+    if (brackets.isEmpty) return const {};
 
-    final ch = text[probe];
+    int? probeIndex;
+    for (var i = 0; i < brackets.length; i++) {
+      if (brackets[i].pos == pos) {
+        probeIndex = i;
+        break;
+      }
+    }
+    if (probeIndex == null) {
+      for (var i = 0; i < brackets.length; i++) {
+        if (brackets[i].pos == pos - 1) {
+          probeIndex = i;
+          break;
+        }
+      }
+    }
+    if (probeIndex == null) return const {};
+    final probe = brackets[probeIndex];
+    final ch = probe.ch;
+
     if (_openToClose.containsKey(ch)) {
       final target = _openToClose[ch]!;
       var depth = 0;
-      for (var i = probe; i < text.length; i++) {
-        if (text[i] == ch) depth++;
-        if (text[i] == target) depth--;
-        if (depth == 0) return {probe, i};
+      for (var i = probeIndex; i < brackets.length; i++) {
+        final b = brackets[i];
+        if (b.ch == ch) depth++;
+        if (b.ch == target) depth--;
+        if (depth == 0) return {probe.pos, b.pos};
       }
     } else if (_closeToOpen.containsKey(ch)) {
       final target = _closeToOpen[ch]!;
       var depth = 0;
-      for (var i = probe; i >= 0; i--) {
-        if (text[i] == ch) depth++;
-        if (text[i] == target) depth--;
-        if (depth == 0) return {i, probe};
+      for (var i = probeIndex; i >= 0; i--) {
+        final b = brackets[i];
+        if (b.ch == ch) depth++;
+        if (b.ch == target) depth--;
+        if (depth == 0) return {b.pos, probe.pos};
       }
     }
     return const {};
@@ -154,7 +229,8 @@ class SyntaxHighlightingController extends TextEditingController {
       pattern = r'\b' + pattern + r'\b';
     }
     try {
-      final re = RegExp(pattern, caseSensitive: searchCaseSensitive, multiLine: true);
+      final re =
+          RegExp(pattern, caseSensitive: searchCaseSensitive, multiLine: true);
       final out = <_Range>[];
       for (final m in re.allMatches(text)) {
         if (m.end > m.start) {
@@ -174,7 +250,8 @@ class SyntaxHighlightingController extends TextEditingController {
     TextStyle? style,
     required bool withComposing,
   }) {
-    final palette = syntaxPalette ?? Theme.of(context).extension<CodeSyntaxPalette>();
+    final palette =
+        syntaxPalette ?? Theme.of(context).extension<CodeSyntaxPalette>();
     final baseStyle = style ?? const TextStyle(fontFamily: 'monospace');
 
     if (palette == null ||
@@ -182,110 +259,51 @@ class SyntaxHighlightingController extends TextEditingController {
       return TextSpan(text: text, style: baseStyle);
     }
 
+    // Large files keep full highlighting around the caret instead of dropping
+    // colors altogether: tokenize a line-aligned window around the selection
+    // and render the rest as plain text. This bounds span count while typing.
+    var windowStart = 0;
+    var windowEnd = text.length;
     if (text.length > 120000) {
-      return TextSpan(text: text, style: baseStyle.copyWith(color: palette.plainText));
-    }
-
-    final keywords = LanguageKeywords.forLanguage(language);
-    final matchIndices = _findBracketMatchIndices();
-    final spans = <TextSpan>[];
-    var cursor = 0;
-
-    if (language != CodeLanguage.plainText) {
-      for (final match in _tokenMaster.allMatches(text)) {
-        if (match.start > cursor) {
-          spans.add(TextSpan(
-            text: text.substring(cursor, match.start),
-            style: baseStyle.copyWith(color: palette.plainText),
-          ));
-        }
-
-        final tokenText = match.group(0)!;
-        TextStyle tokenStyle = baseStyle.copyWith(color: palette.plainText);
-
-        if (match.namedGroup('blockComment') != null) {
-          if (isBlockCommentToken(language, tokenText)) {
-            tokenStyle = baseStyle.copyWith(
-              color: palette.comment,
-              fontStyle: FontStyle.italic,
-            );
-          }
-        } else if (match.namedGroup('lineComment') != null) {
-          final atLineStart = _isAtLineStart(text, match.start);
-          if (isLineCommentToken(language, tokenText, atLineStart: atLineStart)) {
-            if (language == CodeLanguage.markdown) {
-              tokenStyle = baseStyle.copyWith(
-                color: palette.keyword,
-                fontWeight: FontWeight.w700,
-              );
-            } else {
-              tokenStyle = baseStyle.copyWith(
-                color: palette.comment,
-                fontStyle: FontStyle.italic,
-              );
-            }
-          } else if (tokenText.startsWith('#') &&
-              (language == CodeLanguage.c || language == CodeLanguage.cpp)) {
-            // Preprocessor directives are not comments; highlight as keywords.
-            tokenStyle = baseStyle.copyWith(
-              color: palette.keyword,
-              fontWeight: FontWeight.w600,
-            );
-          }
-        } else if (match.namedGroup('string') != null) {
-          tokenStyle = baseStyle.copyWith(color: palette.string);
-        } else if (match.namedGroup('tag') != null &&
-            (language == CodeLanguage.html ||
-                language == CodeLanguage.xml ||
-                language == CodeLanguage.markdown ||
-                language == CodeLanguage.javascript ||
-                language == CodeLanguage.typescript)) {
-          tokenStyle = baseStyle.copyWith(
-            color: palette.keyword,
-            fontWeight: FontWeight.w600,
-          );
-        } else if (match.namedGroup('number') != null) {
-          tokenStyle = baseStyle.copyWith(color: palette.number);
-        } else if (match.namedGroup('word') != null) {
-          final word = tokenText;
-          if (language == CodeLanguage.sql && keywords.contains(word.toUpperCase())) {
-            tokenStyle = baseStyle.copyWith(
-              color: palette.keyword,
-              fontWeight: FontWeight.w600,
-            );
-          } else if (keywords.contains(word)) {
-            tokenStyle = baseStyle.copyWith(
-              color: palette.keyword,
-              fontWeight: FontWeight.w600,
-            );
-          } else if (language == CodeLanguage.json || language == CodeLanguage.yaml) {
-            final after = match.end < text.length ? text[match.end] : '';
-            if (after == ':') {
-              tokenStyle = baseStyle.copyWith(color: palette.typeName);
-            }
-          } else if (match.end < text.length && text[match.end] == '(') {
-            tokenStyle = baseStyle.copyWith(color: palette.functionName);
-          } else if (word.isNotEmpty &&
-              word[0].toUpperCase() == word[0] &&
-              word[0].toLowerCase() != word[0] &&
-              word.length > 1) {
-            tokenStyle = baseStyle.copyWith(color: palette.typeName);
-          }
-        }
-
-        spans.add(TextSpan(text: tokenText, style: tokenStyle));
-        cursor = match.end;
+      const radius = 60000;
+      final sel = value.selection;
+      final center =
+          (sel.isValid ? sel.baseOffset : 0).clamp(0, text.length);
+      windowStart = center - radius;
+      if (windowStart <= 0) {
+        windowStart = 0;
+      } else {
+        final nl = text.lastIndexOf('\n', windowStart);
+        windowStart = nl == -1 ? 0 : nl + 1;
+      }
+      windowEnd = center + radius;
+      if (windowEnd >= text.length) {
+        windowEnd = text.length;
+      } else {
+        final nl = text.indexOf('\n', windowEnd);
+        windowEnd = nl == -1 ? text.length : nl;
       }
     }
 
-    if (cursor < text.length) {
-      spans.add(TextSpan(
-        text: text.substring(cursor),
-        style: baseStyle.copyWith(color: palette.plainText),
-      ));
-    }
+    final windowText = text.substring(windowStart, windowEnd);
+    final tokens = _tokensFor(language, windowText);
+    final matchIndices = _findBracketMatchIndices(tokens)
+        .map((i) => i + windowStart)
+        .toSet();
 
-    var currentSpans = spans;
+    final plainStyle = baseStyle.copyWith(color: palette.plainText);
+    var currentSpans = <TextSpan>[
+      if (windowStart > 0)
+        TextSpan(text: text.substring(0, windowStart), style: plainStyle),
+      for (final token in tokens)
+        if (token.end > token.start)
+          TextSpan(
+            text: token.textIn(windowText),
+            style: _styleFor(token.kind, baseStyle, palette),
+          ),
+      if (windowEnd < text.length)
+        TextSpan(text: text.substring(windowEnd), style: plainStyle),
+    ];
 
     // 1. Live search match highlights
     final searchRanges = _findSearchRanges();
@@ -332,10 +350,19 @@ class SyntaxHighlightingController extends TextEditingController {
         final relStart = (r.start - start).clamp(0, chunk.length);
         final relEnd = (r.end - start).clamp(0, chunk.length);
         if (relStart > local) {
-          result.add(TextSpan(text: chunk.substring(local, relStart), style: span.style));
+          result.add(
+            TextSpan(
+              text: chunk.substring(local, relStart),
+              style: span.style,
+            ),
+          );
         }
+        // Skip the overlapping prefix when a search match and a bracket
+        // highlight land on the same character.
+        final from = relStart < local ? local : relStart;
+        if (relEnd <= from) continue;
         result.add(TextSpan(
-          text: chunk.substring(relStart, relEnd),
+          text: chunk.substring(from, relEnd),
           style: (span.style ?? const TextStyle()).copyWith(
             backgroundColor: backgroundColor,
             fontWeight: fontWeight,
@@ -344,7 +371,9 @@ class SyntaxHighlightingController extends TextEditingController {
         local = relEnd;
       }
       if (local < chunk.length) {
-        result.add(TextSpan(text: chunk.substring(local), style: span.style));
+        result.add(
+          TextSpan(text: chunk.substring(local), style: span.style),
+        );
       }
       pos = end;
     }

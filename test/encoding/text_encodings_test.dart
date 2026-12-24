@@ -49,6 +49,41 @@ void main() {
       }
     });
 
+    test('UTF-32 LE/BE roundtrip, BOM detection and BOM-less heuristic', () {
+      const text = 'Hello Əhəd 😀';
+      for (final enc in [AppEncoding.utf32le, AppEncoding.utf32be]) {
+        final encoded = TextEncodingCodec.encode(text, enc);
+        final expectedBom =
+            enc == AppEncoding.utf32le ? [0xFF, 0xFE, 0x00, 0x00] : [0x00, 0x00, 0xFE, 0xFF];
+        expect(encoded.sublist(0, 4), expectedBom, reason: enc.name);
+        expect(TextEncodingCodec.decode(encoded, enc), text, reason: enc.name);
+        expect(TextEncodingCodec.detectBom(encoded), enc, reason: enc.name);
+        // Decoder tolerates a missing BOM by using the requested endianness.
+        expect(
+          TextEncodingCodec.decode(Uint8List.fromList(encoded.sublist(4)), enc),
+          text,
+          reason: enc.name,
+        );
+      }
+      // BOM-less ASCII text is recognised by its three NUL bytes per code unit.
+      final le =
+          TextEncodingCodec.encode('hello', AppEncoding.utf32le).sublist(4);
+      final be =
+          TextEncodingCodec.encode('hello', AppEncoding.utf32be).sublist(4);
+      expect(TextEncodingCodec.detectBom(le), AppEncoding.utf32le);
+      expect(TextEncodingCodec.detectBom(be), AppEncoding.utf32be);
+      // Surrogate / out-of-range code points decode to the replacement char.
+      expect(
+        TextEncodingCodec.decode(
+          bytesOf([0x00, 0xD8, 0x00, 0x00]),
+          AppEncoding.utf32le,
+        ),
+        '\uFFFD',
+      );
+      expect(TextEncodingCodec.byteCount('abc', AppEncoding.utf32le), 4 + 12);
+      expect(TextEncodingCodec.byteCount('abc', AppEncoding.utf32be), 4 + 12);
+    });
+
     test('single-byte encodings roundtrip supported characters', () {
       const latin = 'café ÆØå';
       expect(TextEncodingCodec.decode(TextEncodingCodec.encode(latin, AppEncoding.iso8859_1),

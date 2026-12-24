@@ -15,6 +15,7 @@ import '../devtools/dev_tools_sheet.dart';
 import '../diff/diff_screen.dart';
 import '../palette/command_palette_sheet.dart';
 import '../files/file_browser_screen.dart';
+import '../permissions/storage_permissions_screen.dart';
 import '../preview/preview_screen.dart';
 import '../search/find_replace_sheet.dart';
 import '../settings/settings_screen.dart';
@@ -31,7 +32,7 @@ class EditorScreen extends StatefulWidget {
   State<EditorScreen> createState() => _EditorScreenState();
 }
 
-class _EditorScreenState extends State<EditorScreen> {
+class _EditorScreenState extends State<EditorScreen> with WidgetsBindingObserver {
   final ScrollController _editorVerticalCtrl = ScrollController();
   final ScrollController _gutterVerticalCtrl = ScrollController();
   final ScrollController _horizontalCtrl = ScrollController();
@@ -66,6 +67,7 @@ class _EditorScreenState extends State<EditorScreen> {
   @override
   void initState() {
     super.initState();
+    WidgetsBinding.instance.addObserver(this);
     _editorVerticalCtrl.addListener(() {
       if (_syncingScroll) return;
       _syncingScroll = true;
@@ -79,10 +81,27 @@ class _EditorScreenState extends State<EditorScreen> {
       }
       _syncingScroll = false;
     });
+    // Ask for direct storage access once per launch on Android (no-op on
+    // other platforms). SAF picker flows work even if the user declines.
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      final ws = context.read<WorkspaceController>();
+      showStoragePermissionPrompt(context, ws.bridge);
+    });
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.resumed && mounted) {
+      // Warm "Open with"/"Share" intents arrive while the app is backgrounded;
+      // drain them when the activity resumes.
+      context.read<WorkspaceController>().consumeIncomingDocuments();
+    }
   }
 
   @override
   void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
     _listenedController?.removeListener(_onActiveControllerChanged);
     _editorVerticalCtrl.dispose();
     _gutterVerticalCtrl.dispose();
@@ -345,10 +364,12 @@ class _EditorScreenState extends State<EditorScreen> {
         onRun: () async {
           try {
             final saved = await ws.saveTab(tab);
-            _showSnack(
-              l10n.tr(saved ? 'common.success' : 'editor.readOnly'),
-              isError: !saved,
-            );
+            if (!context.mounted) return;
+            if (saved) {
+              _showSnack(l10n.tr('common.success'));
+            } else if (tab.isReadOnly) {
+              _showSnack(l10n.tr('editor.readOnly'), isError: true);
+            }
           } catch (e) {
             _showSnack('${l10n.tr('common.error')}: $e', isError: true);
           }
@@ -883,6 +904,19 @@ class _EditorScreenState extends State<EditorScreen> {
     }
   }
 
+  /// Leaves folded view, moves the caret to [offset] and focuses the editor so
+  /// the user can edit immediately instead of being stuck in a read-only view.
+  void _unfoldAndEdit(EditorTab tab, int offset) {
+    final safe = offset.clamp(0, tab.content.length);
+    setState(() {
+      tab.foldedStartLines.clear();
+      tab.controller.selection = TextSelection.collapsed(offset: safe);
+    });
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) _editorFocus.requestFocus();
+    });
+  }
+
   /// Renders the interactive inline folded view whenever blocks are collapsed.
   Widget _buildInlineFoldedView({
     required EditorTab tab,
@@ -904,7 +938,7 @@ class _EditorScreenState extends State<EditorScreen> {
         final hiddenCount = b.endLine - b.startLine;
         rows.add(
           InkWell(
-            onTap: () => setState(() => tab.foldedStartLines.remove(b.startLine)),
+            onTap: () => _unfoldAndEdit(tab, tab.offsetForLine(i + 1)),
             child: Container(
               padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
               color: syntax.activeLine,
@@ -936,11 +970,7 @@ class _EditorScreenState extends State<EditorScreen> {
       } else {
         rows.add(
           InkWell(
-            onTap: () {
-              if (b != null) {
-                setState(() => tab.foldedStartLines.add(b.startLine));
-              }
-            },
+            onTap: () => _unfoldAndEdit(tab, tab.offsetForLine(i + 1)),
             child: Padding(
               padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 1),
               child: Row(
@@ -987,13 +1017,24 @@ class _EditorScreenState extends State<EditorScreen> {
               const SizedBox(width: 8),
               Expanded(
                 child: Text(
-                  '${tab.foldedStartLines.length} ${l10n.tr('editor.codeFolding')}',
+                  '${tab.foldedStartLines.length} ${l10n.tr('editor.codeFolding')} · ${l10n.tr('editor.tapLineToEdit')}',
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
                   style: TextStyle(
                     fontSize: 12,
                     color: scheme.onSurface,
                     fontWeight: FontWeight.w600,
                   ),
                 ),
+              ),
+              TextButton(
+                onPressed: () => _unfoldAndEdit(
+                  tab,
+                  tab.controller.selection.isValid
+                      ? tab.controller.selection.baseOffset
+                      : 0,
+                ),
+                child: Text(l10n.tr('editor.editAction')),
               ),
               TextButton(
                 onPressed: () => setState(() => tab.foldedStartLines.clear()),
@@ -1098,7 +1139,7 @@ class _EditorScreenState extends State<EditorScreen> {
                 if (!context.mounted) return;
                 if (saved) {
                   _showSnack(l10n.tr('common.success'));
-                } else {
+                } else if (tab.isReadOnly) {
                   _showSnack(l10n.tr('editor.readOnly'), isError: true);
                 }
               } catch (e) {
@@ -1367,7 +1408,7 @@ class _EditorScreenState extends State<EditorScreen> {
               ),
             ),
           ),
-          if (settings.showKeyboardToolbar && !hasActiveFolds)
+          if (settings.showKeyboardToolbar)
             DevToolbar(
               symbols: settings.toolbarSymbols,
               onInsert: (s) {

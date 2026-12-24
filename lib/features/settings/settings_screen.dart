@@ -5,6 +5,7 @@ import '../../core/l10n/app_localizations.dart';
 import '../../core/l10n/app_settings_controller.dart';
 import '../../core/theme/app_themes.dart';
 import '../about/about_screen.dart';
+import '../permissions/storage_permissions_screen.dart';
 
 /// Complete settings screen for language, themes, editor ergonomics, and customizable toolbar.
 class SettingsScreen extends StatelessWidget {
@@ -255,6 +256,38 @@ class SettingsScreen extends StatelessWidget {
                   onChanged: settings.setRestoreSession,
                 ),
               ],
+            ),
+          ),
+          const SizedBox(height: 12),
+          Card(
+            child: ListTile(
+              leading: const Icon(Icons.folder_shared_outlined),
+              title: Text(l10n.tr('permissions.title')),
+              subtitle: Text(l10n.tr('permissions.subtitle')),
+              trailing: const Icon(Icons.chevron_right_rounded),
+              onTap: () {
+                Navigator.of(context).push(
+                  MaterialPageRoute(
+                    builder: (_) => const StoragePermissionsScreen(),
+                  ),
+                );
+              },
+            ),
+          ),
+          const SizedBox(height: 12),
+          Card(
+            child: ListTile(
+              leading: const Icon(Icons.folder_shared_outlined),
+              title: Text(l10n.tr('permissions.title')),
+              subtitle: Text(l10n.tr('permissions.subtitle')),
+              trailing: const Icon(Icons.chevron_right_rounded),
+              onTap: () {
+                Navigator.of(context).push(
+                  MaterialPageRoute(
+                    builder: (_) => const StoragePermissionsScreen(),
+                  ),
+                );
+              },
             ),
           ),
           const SizedBox(height: 12),

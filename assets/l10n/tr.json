@@ -59,6 +59,8 @@
     "codeFolding": "Kod katlama",
     "foldAll": "Tümünü katla",
     "unfoldAll": "Tümünü aç",
+    "tapLineToEdit": "Düzenlemek için bir satıra dokunun",
+    "editAction": "Düzenle",
     "wordWrap": "Sözcük kaydırma",
     "readOnly": "Salt okunur",
     "readWrite": "Düzenleme modu",
@@ -107,8 +109,8 @@
   "files": {
     "title": "Dosya gezgini",
     "browseLocal": "Yerel dosyalara göz at",
-    "importSaf": "Dosya içe aktar (SAF)",
-    "exportSaf": "Dosya dışa aktar (SAF)",
+    "importSaf": "Dosya aç (sistem seçicisi)",
+    "exportSaf": "Farklı kaydet (sistem seçicisi)",
     "save": "Kaydet",
     "saveAs": "Farklı kaydet",
     "saveAll": "Tümünü kaydet",
@@ -137,6 +139,8 @@
     "utf8Bom": "UTF-8 (BOM ile)",
     "utf16le": "UTF-16 LE",
     "utf16be": "UTF-16 BE",
+    "utf32le": "UTF-32 LE",
+    "utf32be": "UTF-32 BE",
     "iso8859_1": "ISO-8859-1 (Latin-1)",
     "windows1251": "Windows-1251 (Kiril)",
     "windows1254": "Windows-1254 (Türkçe)",
@@ -289,5 +293,23 @@
     "diagnosticsOk": "Tamam",
     "diagnosticsIssue": "Satır {line}, Sütun {col}: {msg}",
     "copyHash": "Hash kopyala"
+  },
+  "permissions": {
+    "title": "Depolama erişimi",
+    "subtitle": "İzinler ve dosya erişimi",
+    "statusGranted": "Depolama erişimi verildi",
+    "statusDenied": "Depolama erişimi verilmedi",
+    "reason": "STKPad++, seçtiğiniz dosyaları Android'in belge seçicisi aracılığıyla özgün konumunda düzenler. Download/STKPadWorkspace klasörüne doğrudan erişim için ek depolama izni gerekir.",
+    "allFiles": "Tüm dosyalara erişim",
+    "allFilesDesc": "Android 11+ üzerinde Download gibi paylaşılan klasörlerdeki dosyaları doğrudan okumak ve yazmak için gerekir.",
+    "legacy": "Depolama izni",
+    "legacyDesc": "Android 6-10 üzerinde paylaşılan depolamadaki dosyaları okumak ve yazmak için gerekir.",
+    "safTitle": "Belge seçici (Storage Access Framework)",
+    "safDesc": "Sistem seçicisiyle herhangi bir dosyayı açmak ve kaydetmek ek izin gerektirmez; Android yalnızca o dosyaya erişim verir.",
+    "grant": "Erişim ver",
+    "refresh": "Durumu yenile",
+    "promptTitle": "Depolama erişimine izin verilsin mi?",
+    "promptBody": "STKPad++ değişiklikleri doğrudan özgün dosyaya kaydeder. Download içindeki çalışma klasörüne doğrudan erişim için depolama izni verin. İstemezseniz dosyaları sistem belge seçicisiyle de açabilirsiniz.",
+    "later": "Sonra"
   }
 }

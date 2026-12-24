@@ -59,6 +59,8 @@
     "codeFolding": "Kod qatlaması",
     "foldAll": "Hamısını qatla",
     "unfoldAll": "Hamısını aç",
+    "tapLineToEdit": "Redaktə üçün sətrə toxunun",
+    "editAction": "Redaktə et",
     "wordWrap": "Sətir daşınması",
     "readOnly": "Yalnız oxumaq üçün",
     "readWrite": "Redaktə rejimi",
@@ -107,8 +109,8 @@
   "files": {
     "title": "Fayl brauzeri",
     "browseLocal": "Yerli fayllara bax",
-    "importSaf": "Fayl idxal et (SAF)",
-    "exportSaf": "Fayl ixrac et (SAF)",
+    "importSaf": "Fayl aç (sistem seçicisi)",
+    "exportSaf": "Fərqli saxla (sistem seçicisi)",
     "save": "Saxla",
     "saveAs": "Fərqli saxla",
     "saveAll": "Hamısını saxla",
@@ -137,6 +139,8 @@
     "utf8Bom": "UTF-8 (BOM ilə)",
     "utf16le": "UTF-16 LE",
     "utf16be": "UTF-16 BE",
+    "utf32le": "UTF-32 LE",
+    "utf32be": "UTF-32 BE",
     "iso8859_1": "ISO-8859-1 (Latin-1)",
     "windows1251": "Windows-1251 (Kiril)",
     "windows1254": "Windows-1254 (Türk)",
@@ -289,5 +293,23 @@
     "diagnosticsOk": "OK",
     "diagnosticsIssue": "Sətir {line}, Sütun {col}: {msg}",
     "copyHash": "Heşi kopyala"
+  },
+  "permissions": {
+    "title": "Yaddaşa giriş icazəsi",
+    "subtitle": "İcazələr və fayl girişi",
+    "statusGranted": "Yaddaşa giriş verilib",
+    "statusDenied": "Yaddaşa giriş verilməyib",
+    "reason": "STKPad++ seçdiyiniz faylları Android-in sənəd seçicisi vasitəsilə öz orijinal yerində redaktə edir. Download/STKPadWorkspace qovluğuna birbaşa giriş üçün əlavə yaddaş icazəsi tələb olunur.",
+    "allFiles": "Bütün fayllara giriş",
+    "allFilesDesc": "Android 11+ üçün Download kimi ümumi qovluqlarda faylları birbaşa oxumaq və yazmaq üçün lazımdır.",
+    "legacy": "Yaddaş icazəsi",
+    "legacyDesc": "Android 6-10 üçün ümumi yaddaşda faylları oxumaq və yazmaq üçün lazımdır.",
+    "safTitle": "Sənəd seçici (Storage Access Framework)",
+    "safDesc": "Sistem seçicisi ilə istənilən faylı açmaq və saxlamaq əlavə icazə tələb etmir; Android yalnız həmin fayla giriş verir.",
+    "grant": "İcazə ver",
+    "refresh": "Vəziyyəti yenilə",
+    "promptTitle": "Yaddaşa giriş icazəsi verilsin?",
+    "promptBody": "STKPad++ dəyişiklikləri birbaşa orijinal fayla yazır. Download-dakı iş qovluğuna birbaşa giriş üçün yaddaş icazəsi verin. İstəməsəniz, faylları sistem sənəd seçicisi ilə də aça bilərsiniz.",
+    "later": "Sonra"
   }
 }

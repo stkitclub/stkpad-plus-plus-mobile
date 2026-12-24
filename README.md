@@ -12,16 +12,17 @@ Layihə artıq `stkpad-src.zip` daxilində deyil: bütün mənbə kodu birbaşa 
 ## Xüsusiyyətlər
 
 - **Çoxtablı redaktor**: tab yaratma, dəyişmə, pinləmə, sıralama, dublikat, ad dəyişmə, bağlama.
-- **16+ dil üçün sintaksis vurğulaması**: Python, JavaScript/TypeScript, HTML, CSS, C/C++, Java, C#, PHP, SQL, JSON, XML, Markdown, YAML, Bash.
-- **Ağıllı redaktə**: avto-indent, bracket/quote auto-close, kod qatlaması (folding), sətir nömrələri, word-wrap, pinch-to-zoom.
+- **17 dil üçün sintaksis vurğulaması və yoxlama**: Python, JavaScript/TypeScript (JSX daxil), HTML, CSS, C/C++, Java, C#, PHP, SQL, JSON, XML, Markdown, YAML, Bash. Tokenizer açar sözləri, sətir/rəy comment-ləri, çoxsətirli/triple string-ləri, ədədləri (hex/bin/oct/float/suffix), tipo/funksiya adlarını, operator/punktuasiyanı, HTML/XML/JSX teq və atributlarını, entity-ləri, JSON/YAML açarlarını, CSS hex rənglərini və vahidlərini, Markdown başlıq/bold/link/sitat siyahılarını, Bash/PHP dəyişənlərini, preprocessor/include sətirlərini və decorator/annotation-ları ayrı-ayrı token kimi rəngləyir. Mötərizə uyğunluğu string/comment/regex daxilindəki mötərizələri saymır; diaqnostika uyğunsuz/qapanmamış mötərizə, qapanmamış string/block comment, HTML comment və Python girinti səhvlərini (gözlənilən blok, artıq girinti, uyğunsuz dedent) sətir/sütunla göstərir. 120 000 simvoldan uzun fayllarda vurğulama caret ətrafındakı sətirə uyğunlaşdırılmış pəncərədə davam edir.
+- **Ağıllı redaktə**: avto-indent, bracket/quote auto-close, redaktə edilə bilən kod qatlaması (folding — sətrə toxunanda avtomatik açılır və kursor həmin sətrə qoyulur), sətir nömrələri, word-wrap, pinch-to-zoom.
 - **Axtarış və dəyişdirmə**: Regex, böyük/kiçik hərfə həssaslıq, tam söz, bütün açıq tablarda axtarış, canlı highlight.
-- **Fayl idarəsi**: lokal workspace (`Download/STKPadWorkspace` və ya app documents fallback), SAF import/export, son fayllar, fayl statistikası.
-- **Formatlaşdırma və yoxlama**: JSON pretty/minify/validate, HTML/XML format, SQL keyword format, bracket diagnostics.
+- **Fayl idarəsi**: Android-də sistem sənəd seçicisi (SAF) ilə orijinal faylı yerində açma/saxlama, lokal workspace (`Download/STKPadWorkspace`, icazə olmadıqda app documents fallback), son fayllar, fayl statistikası.
+- **İcazə axını**: ilk açılışda izahedici dialoq, Settings-də “Yaddaşa giriş icazəsi” ekranı; Android 6–10 üçün runtime storage icazəsi, Android 11+ üçün “All files access” ayarları. SAF ilə fayl açma/saxlama heç bir əlavə icazə tələb etmir.
+- **Formatlaşdırma və yoxlama**: JSON pretty/minify/validate, HTML/XML format, SQL keyword format, bracket diagnostics + qapanmamış string/comment yoxlaması.
 - **Preview**: Markdown və HTML üçün offline preview, split-view, HTML üçün JS console.
 - **Developer tools**: Base64, URL encode/decode, SHA-256/SHA-1/MD5, hex color picker.
 - **Diff**: iki açıq tab arasında LCS əsaslı sətir-sətir diff.
 - **Temalar**: Dark, Light, AMOLED, Monokai, Dracula. Dizayn dili sakit, yüksək kontrastlı “drafting paper / carbon ink” istiqamətindədir: neytral qrafit səthlər, tək vurğu rəngi (cobalt + copper), 6–12 px künclər, nazik 1 px sərhədlər və monospace redaktor tokenləri. Bütün komponent rəngləri `ColorScheme` və `AppThemeTokens` (`ThemeExtension`) vasitəsilə gəlir; ekranlarda hardcoded hex rəng yoxdur.
-- **Lokalizasiya**: Azərbaycan, Türk, English, Русский (252 açar, tam parity).
+- **Lokalizasiya**: Azərbaycan, Türk, English, Русский (275 açar, tam parity).
 - **Session restore**: açıq tablar və redaktə parametrləri `SharedPreferences`-də saxlanılır.
 
 ## Texnologiyalar
@@ -29,6 +30,7 @@ Layihə artıq `stkpad-src.zip` daxilində deyil: bütün mənbə kodu birbaşa 
 - Flutter (stable) + Material 3 (`material_ui` + `cupertino_ui` compatibility packages)
 - `provider`, `shared_preferences`, `file_picker`, `path_provider`
 - `flutter_markdown_plus` (maintained fork; əvəz edilmiş `flutter_markdown` əvəzinə), `webview_flutter`, `share_plus`, `crypto`
+- Android native kanal: `android_overlay/app/src/main/kotlin/.../MainActivity.kt` (`stkpad/platform` MethodChannel) — SAF sənəd əməliyyatları və yaddaş icazələri (overlay CI və `scripts/prepare_android.sh` tərəfindən `android/`-ə köçürülür)
 - GitHub Actions ilə APK build + `flutter analyze` / `flutter test` gate
 
 ## Tələblər
@@ -43,10 +45,18 @@ Layihə artıq `stkpad-src.zip` daxilində deyil: bütün mənbə kodu birbaşa 
 ```bash
 flutter pub get
 flutter analyze --no-pub   # No issues found!
-flutter test --no-pub      # 127 test: unit + widget smoke
+flutter test --no-pub      # 170 test: unit + widget
 ```
 
-Testlər `test/` qovluğundadır: `DevUtils`, `PathUtils`, `SearchReplacer`, `TextEncodingCodec`, formatter-lər (`JsonTools`, `MarkupFormatter`, `SqlFormatter`, `BracketDiagnostics`), `EditorTab`, `line_diff`, `WorkspaceController`, `AppSettingsController`, lokalizasiya parity-si və tam tətbiq smoke widget testi. CI workflow-u (`build-apk.yml`) APK build-dən əvvəl `flutter analyze` və `flutter test` işlədir.
+Testlər `test/` qovluğundadır: `DevUtils`, `PathUtils`, `SearchReplacer`, `TextEncodingCodec`, formatter-lər (`JsonTools`, `MarkupFormatter`, `SqlFormatter`, `BracketDiagnostics`), sintaksis tokenizer/highlighter (`test/syntax/syntax_tokenizer_test.dart`), `EditorTab`, `line_diff`, `WorkspaceController`, `AppSettingsController`, SAF sənəd/icazə axını (`test/services/saf_document_test.dart`), lokalizasiya parity-si və tam tətbiq smoke widget testi. CI workflow-u (`build-apk.yml`) APK build-dən əvvəl `flutter analyze` və `flutter test` işlədir.
+
+### Fayl açma/saxlama və icazə davranışı (Android)
+
+- **Mövcud faylı açmaq** (`Fayl aç (sistem seçicisi)` / `Fayl aç`): `ACTION_OPEN_DOCUMENT` (`content://` URI) istifadə olunur; `takePersistableUriPermission` ilə icazə daimi saxlanılır. Tab `documentUri` saxlayır, **fayl app-in data qovluğuna kopyalanmır**. `Save` dəyişiklikləri həmin orijinal `content://` URI-yə yazır.
+- **Yeni / adsız tab saxlanması**: `ACTION_CREATE_DOCUMENT` ilə istifadəçi özü yer və ad seçir; app öz qovluğuna avtomatik yazmır. `Fərqli saxla (sistem seçicisi)` yeni sənəd yaradır və tabı ona keçirir. Picker ləğv olunarsa tab dəyişməz qalır.
+- **Direct workspace** (`Download/STKPadWorkspace`): yalnız əlavə icazə ilə birbaşa yazıla bilər. Android 6–10 üçün `READ/WRITE_EXTERNAL_STORAGE` runtime sorğusu, Android 11+ üçün `MANAGE_EXTERNAL_STORAGE` (“All files access”) ayar ekranı açılır. İcazə verilməsə belə SAF ilə işləmə davam edir.
+- **UI**: ilk işə salınmada izahedici `Allow storage access?` dialoqu; `Settings → Yaddaşa giriş icazəsi` ekranında cari status, “İcazə ver” və “Vəziyyəti yenilə” düymələri; status `resumed` olduqda avtomatik yenilənir.
+- **Session/rename**: `documentUri` sessiya JSON-da saxlanır və bərpa olunur; rename `DocumentsContract.renameDocument` ilə edilir (provider dəstəkləmirsə ad yalnız tabda dəyişir).
 
 ## Quraşdırma və işə salma
 
@@ -129,26 +139,27 @@ Artifact-ı **Actions → son run → Artifacts** bölməsindən yükləmək ola
 
 ## Lokalizasiya
 
-Bütün mətnlər `assets/l10n/{az,tr,en,ru}.json` fayllarındadır. Hazırda **252 açar** var və dörd dildə açar/placeholder parity tamdır. Terminologiya qərarları və QA qeydləri: [`docs/LOCALIZATION_QA.md`](docs/LOCALIZATION_QA.md).
+Bütün mətnlər `assets/l10n/{az,tr,en,ru}.json` fayllarındadır. Hazırda **275 açar** var və dörd dildə açar/placeholder parity tamdır. Terminologiya qərarları və QA qeydləri: [`docs/LOCALIZATION_QA.md`](docs/LOCALIZATION_QA.md).
 
 ## Keyfiyyət və məlum məhdudiyyətlər
 
 Tam analiz, aşkar edilmiş problemlər və onların həlli [`docs/ANALYSIS.md`](docs/ANALYSIS.md) faylındadır. Əsas düzəlişlər:
 
-- Sintaksis vurğulaması CSS `#hex`/`//`, C/C++ `#include` və Markdown `#` başlıqlarını düzgün ayırır.
+- Sintaksis vurğulaması CSS `#hex`/`//`, C/C++ `#include` və Markdown `#` başlıqlarını düzgün ayırır; genişləndirilmiş tokenizer və yoxlama testləri `test/syntax/syntax_tokenizer_test.dart`-dədir.
 - `DevUtils.toHexString` tam böyük hərfli `#RRGGBB` / `#RRGGBBAA` qaytarır; hex parse CSS `#RRGGBBAA` sırasını dəstəkləyir.
-- Fayl açılışında CRLF/CR sətir sonları və UTF-8/UTF-16 BOM/encoding qorunur; saxlayarkən orijinal encoding və sətir sonu tətbiq olunur.
+- Fayl açılışında CRLF/CR sətir sonları və UTF-8/UTF-16/UTF-32 BOM/encoding qorunur; saxlayarkən orijinal encoding və sətir sonu tətbiq olunur.
+- Android "Open with" (VIEW) və "Share" (SEND/SEND_MULTIPLE) intent-ləri native `MainActivity` tərəfindən qəbul edilir, `stkpad/platform` kanalı ilə Dart-a ötürülür və fayl/mətn yeni və ya mövcud tab kimi açılır (soyuq start, resume və işləyən app zamanı).
 - Path traversal qarşısı alınır: tab adları/fayl adları sanitizasiya olunur, workspace daxilində qalma yoxlanılır, mövcud fayl üzərinə yazılmır.
 - Undo/redo, save baseline (dirty tracking), toplu bağlama təsdiqi, sessiya debounce-u və aktiv tabın qorunması düzəldilib.
 - Command palette format əmrləri yalnız uyğun dil üçün göstərilir; regex replace capture group və zero-width match-ləri təhlükəsiz emal edir.
 - Bütün async UI əməliyyatlarında `mounted` yoxlaması və xəta mesajları var; HTML preview canlı yenilənir və JS konsol logları məhdudlaşdırılıb.
-- `flutter analyze`: 0 issue; `flutter test`: 127 test keçir (CI-da build-dən əvvəl işləyir).
+- Orijinal fayl yerində redaktə: SAF `content://` URI-ləri persistable icazə ilə saxlanılır, `Save` orijinal fayla yazır (app data qovluğuna kopya yoxdur); icazə dialoqu və Settings ekranı əlavə olunub.
+- `flutter analyze`: 0 issue; `flutter test`: 170 test keçir (CI-da build-dən əvvəl işləyir).
 
 Hələ də yalnız real cihazda yoxlanıla bilən sahələr:
 
-- **Folding rejimi**: qatlanmış sətirlər olduqda redaktor rəqib static siyahı kimi göstərilir (redaktə üçün "Unfold all" lazımdır); bu, məlum UX məhdudiyyətidir.
-- **Android Open-With/Share intent filtrləri** manifest overlay-dədir, lakin gələn intent/URI-ni tab kimi açan native handler hələ implementasiya olunmayıb.
-- **APK build, SAF, WebView, pinch-zoom, share** əməliyyatları bu mühitdə (JDK/Android SDK/cihaz olmadığı üçün) yoxlanılmayıb; CI workflow və real cihaz smoke testi tələb olunur.
+- **APK build, native SAF/platform kanalı və intent handler, WebView, pinch-zoom, share** bu mühitdə (JDK/Android SDK/cihaz olmadığı üçün) kompilyasiya/real cihazda yoxlanılmayıb; Dart tərəfi fake körpü ilə unit/widget testlərlə əhatə olunub, CI workflow APK-nı build edir.
+- **Sintaksis yoxlaması tam parser deyil**: mötərizə/string/comment/regex balansı və Python girintisi yoxlanır, lakin dilin tam qrammatik/semantik analizi (tip yoxlaması, JS ASI və s.) əhatə olunmur.
 
 ## Töhfə
 

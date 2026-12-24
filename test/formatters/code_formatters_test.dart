@@ -188,5 +188,133 @@ void main() {
       expect(BracketDiagnostics.check('<root><item>{}</item></root>', CodeLanguage.xml),
           isNull);
     });
+
+    test('reports unterminated block and HTML comments', () {
+      final js = BracketDiagnostics.check('const a = 1; /* open (', CodeLanguage.javascript)!;
+      expect(js.message, 'Unterminated block comment');
+      expect(js.offset, 13);
+
+      final css = BracketDiagnostics.check('a { /* open }', CodeLanguage.css)!;
+      expect(css.message, 'Unterminated block comment');
+
+      final html = BracketDiagnostics.check('<div><!-- open </div>', CodeLanguage.html)!;
+      expect(html.message, 'Unterminated comment');
+      expect(html.offset, 5);
+    });
+
+    test('reports unterminated strings and Python triple quotes', () {
+      final js = BracketDiagnostics.check('const s = "open ( ;', CodeLanguage.javascript)!;
+      expect(js.message, 'Unterminated string');
+      expect(js.offset, 10);
+
+      final py = BracketDiagnostics.check("x = 'open )\n", CodeLanguage.python)!;
+      expect(py.message, 'Unterminated string');
+      expect(py.offset, 4);
+
+      final triple = BracketDiagnostics.check('s = """open )', CodeLanguage.python)!;
+      expect(triple.message, 'Unterminated string');
+      expect(triple.offset, 4);
+
+      final sql = BracketDiagnostics.check("SELECT 'open", CodeLanguage.sql)!;
+      expect(sql.message, 'Unterminated string');
+    });
+
+    test('valid terminated strings and prose apostrophes are not flagged', () {
+      expect(BracketDiagnostics.check('const s = "ok ( )"; f(1);', CodeLanguage.javascript),
+          isNull);
+      expect(BracketDiagnostics.check('x = "done )" + \'fine (\'', CodeLanguage.python),
+          isNull);
+      // Bare apostrophe in HTML text is prose, not an unterminated string.
+      expect(
+        BracketDiagnostics.check("<p>It's fine (really) {x}</p>", CodeLanguage.html),
+        isNull,
+      );
+      expect(
+        BracketDiagnostics.check('<a title="it\'s (ok)">link</a>', CodeLanguage.html),
+        isNull,
+      );
+    });
+
+    test('JS/TS regex literals do not leak brackets into the balance check', () {
+      expect(
+        BracketDiagnostics.check(
+          r'const re = /\(foo\)[)]/g; if (re.test("x")) { run(); }',
+          CodeLanguage.javascript,
+        ),
+        isNull,
+      );
+      expect(
+        BracketDiagnostics.check(
+          'const ok = /[/]/.test("/"); const n = (a) / (b);',
+          CodeLanguage.typescript,
+        ),
+        isNull,
+      );
+      final missing = BracketDiagnostics.check(
+        'const re = /\\)/; foo(1];',
+        CodeLanguage.javascript,
+      )!;
+      expect(missing.message, contains("Expected ')'"));
+      // Division after an identifier is not a regex literal.
+      final unbalanced =
+          BracketDiagnostics.check('const x = a / (b];', CodeLanguage.javascript)!;
+      expect(unbalanced.message, contains("Expected ')'"));
+    });
+
+    test('Python indentation errors are reported with location', () {
+      expect(
+        BracketDiagnostics.check(
+          'def greet(name):\n'
+          '    if name:\n'
+          '        print(name)\n'
+          '    else:\n'
+          '        print("hi")\n'
+          'greet("A")\n',
+          CodeLanguage.python,
+        ),
+        isNull,
+      );
+      // Continuation lines inside brackets and triple strings are ignored.
+      expect(
+        BracketDiagnostics.check(
+          'values = [\n'
+          '  1,\n'
+          '      2,\n'
+          ']\n'
+          'text = """\n'
+          '   not code\n'
+          '"""\n',
+          CodeLanguage.python,
+        ),
+        isNull,
+      );
+
+      final missingBlock = BracketDiagnostics.check(
+        'def greet():\nprint("hi")\n',
+        CodeLanguage.python,
+      )!;
+      expect(missingBlock.message, 'Expected an indented block');
+      expect(missingBlock.line, 2);
+
+      final unexpected = BracketDiagnostics.check(
+        'x = 1\n    y = 2\n',
+        CodeLanguage.python,
+      )!;
+      expect(unexpected.message, 'Unexpected indent');
+      expect(unexpected.line, 2);
+
+      final badDedent = BracketDiagnostics.check(
+        'if x:\n'
+        '    if y:\n'
+        '        z = 1\n'
+        '      w = 2\n',
+        CodeLanguage.python,
+      )!;
+      expect(
+        badDedent.message,
+        'Unindent does not match any outer indentation level',
+      );
+      expect(badDedent.line, 4);
+    });
   });
 }

@@ -47,6 +47,7 @@ class EditorTab {
     required this.title,
     String initialContent = '',
     this.filePath,
+    this.documentUri,
     this.encoding = AppEncoding.utf8,
     this.language = CodeLanguage.plainText,
     this.isPinned = false,
@@ -65,7 +66,17 @@ class EditorTab {
 
   final String id;
   String title;
+
+  /// Real filesystem path when the tab is backed by a directly writable file.
   String? filePath;
+
+  /// Android Storage Access Framework URI (`content://...`) when the tab is
+  /// backed by a user-selected original document that is written back in place.
+  String? documentUri;
+
+  /// True when the tab is backed by an original file (path or SAF document).
+  bool get hasBackingFile => filePath != null || documentUri != null;
+
   AppEncoding encoding;
   CodeLanguage language;
   bool isPinned;
@@ -632,6 +643,7 @@ class EditorTab {
         'id': id,
         'title': title,
         'filePath': filePath,
+        'documentUri': documentUri,
         'encoding': encoding.key,
         'language': language.key,
         'isPinned': isPinned,
@@ -647,6 +659,7 @@ class EditorTab {
       id: map['id'] as String? ?? DateTime.now().microsecondsSinceEpoch.toString(),
       title: map['title'] as String? ?? 'untitled.txt',
       filePath: map['filePath'] as String?,
+      documentUri: map['documentUri'] as String?,
       encoding: AppEncodingX.fromKey(map['encoding'] as String?),
       language: CodeLanguageX.fromKey(map['language'] as String?),
       isPinned: map['isPinned'] as bool? ?? false,

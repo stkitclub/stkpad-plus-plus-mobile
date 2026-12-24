@@ -3,6 +3,7 @@ import 'dart:convert';
 import 'dart:io';
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter/foundation.dart';
+import 'package:flutter/services.dart' show MissingPluginException;
 import 'package:path_provider/path_provider.dart';
 import 'package:share_plus/share_plus.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -10,9 +11,23 @@ import '../encoding/text_encodings.dart';
 import '../models/editor_tab.dart';
 import '../syntax/language_spec.dart';
 import '../tools/path_utils.dart';
+import 'saf_bridge.dart';
 
 /// Manages the multi-tab workspace, file I/O (local + SAF), encodings, and session persistence.
 class WorkspaceController extends ChangeNotifier {
+  WorkspaceController({SafBridge? bridge})
+      : bridge = bridge ?? const SafBridge();
+
+  /// Platform bridge for Android SAF documents and storage permissions.
+  final SafBridge bridge;
+
+  /// True when [location] is an Android Storage Access Framework URI.
+  static bool isDocumentUri(String? location) =>
+      location != null && location.startsWith('content://');
+
+  /// True when [path] is a readable local file path.
+  bool isLocalPath(String path) => !isDocumentUri(path);
+
   static const String _sessionKey = 'stkpad_session_tabs';
   static const String _activeTabKey = 'stkpad_active_tab_id';
   static const String _recentKey = 'stkpad_recent_files';
@@ -112,7 +127,63 @@ class WorkspaceController extends ChangeNotifier {
     if (tabs.isEmpty) {
       _createWelcomeTab();
     }
+    bridge.setIncomingDocumentHandler(() => consumeIncomingDocuments());
+    await consumeIncomingDocuments();
     notifyListeners();
+  }
+
+  /// Opens documents delivered by Android "Open with" (VIEW) and "Share"
+  /// (SEND / SEND_MULTIPLE) intents. Called on startup, on app resume and
+  /// when the native side reports a new intent while the app is running.
+  Future<void> consumeIncomingDocuments() async {
+    if (!bridge.supportsDocuments) return;
+    final docs = await bridge.consumeIncomingDocuments();
+    for (final doc in docs) {
+      await _openIncomingDocument(doc);
+    }
+  }
+
+  Future<void> _openIncomingDocument(SafDocument doc) async {
+    if (doc.uri.isEmpty) {
+      // Plain-text share: open as a new unsaved tab with the shared text.
+      final text = utf8.decode(doc.bytes, allowMalformed: true);
+      final normalized = text.replaceAll('\r\n', '\n').replaceAll('\r', '\n');
+      final base = doc.name.isNotEmpty ? doc.name : 'shared.txt';
+      var name = base;
+      var n = 2;
+      final dot = base.lastIndexOf('.');
+      final stem = dot > 0 ? base.substring(0, dot) : base;
+      final ext = dot > 0 ? base.substring(dot) : '';
+      while (tabs.any((t) => t.title == name)) {
+        name = '${stem}_$n$ext';
+        n++;
+      }
+      final tab = newTab(
+        title: name,
+        content: normalized,
+        language: CodeLanguageX.detectFromFileName(name),
+        lineEnding: EditorTab.detectLineEnding(text),
+      );
+      tab.markSaved();
+      persistSession();
+      notifyListeners();
+      return;
+    }
+    try {
+      final full = await bridge.readDocument(doc.uri);
+      final uri = full.uri.isNotEmpty ? full.uri : doc.uri;
+      final name = full.name.isNotEmpty ? full.name : doc.name;
+      final tab = _openDocument(uri: uri, name: name, bytes: full.bytes);
+      await _addRecent(uri);
+      persistSession();
+      notifyListeners();
+      if (tabs.contains(tab)) {
+        activeIndex = tabs.indexOf(tab);
+        notifyListeners();
+      }
+    } catch (_) {
+      // Unreadable URI (permission revoked / provider gone): ignore safely.
+    }
   }
 
   void _createWelcomeTab() {
@@ -144,6 +215,7 @@ if __name__ == "__main__":
     CodeLanguage language = CodeLanguage.plainText,
     AppEncoding encoding = AppEncoding.utf8,
     String? filePath,
+    String? documentUri,
     String? lineEnding,
   }) {
     String name;
@@ -159,8 +231,10 @@ if __name__ == "__main__":
       title: name,
       initialContent: content,
       filePath: filePath,
+      documentUri: documentUri,
       encoding: encoding,
-      language: language == CodeLanguage.plainText && filePath != null
+      language: language == CodeLanguage.plainText &&
+              (filePath != null || documentUri != null)
           ? CodeLanguageX.detectFromFileName(name)
           : language,
       lineEnding: lineEnding ?? EditorTab.detectLineEnding(content),
@@ -243,7 +317,20 @@ if __name__ == "__main__":
     final safe = PathUtils.sanitizeFileName(newName.trim(), fallback: '');
     if (safe.isEmpty || safe == tab.title) return;
 
-    if (tab.filePath != null) {
+    if (tab.documentUri != null) {
+      if (bridge.supportsDocuments) {
+        try {
+          final renamed =
+              await bridge.renameDocument(tab.documentUri!, safe);
+          if (renamed != null && renamed.isNotEmpty) {
+            tab.documentUri = renamed;
+            await _addRecent(renamed);
+          }
+        } catch (_) {
+          // Providers may forbid renaming; keep the document URI and title.
+        }
+      }
+    } else if (tab.filePath != null) {
       final file = File(tab.filePath!);
       if (await file.exists()) {
         final newPath =
@@ -392,8 +479,135 @@ if __name__ == "__main__":
     notifyListeners();
   }
 
-  Future<bool> saveTab(EditorTab tab) async {
+  /// Returns a readable file name encoded in a SAF `content://` URI.
+  static String documentDisplayName(String uri) {
+    try {
+      final segments = Uri.parse(uri).pathSegments;
+      if (segments.isNotEmpty && segments.last.isNotEmpty) {
+        return Uri.decodeComponent(segments.last);
+      }
+    } catch (_) {
+      // Fall through to the generic name below.
+    }
+    return 'document.txt';
+  }
+
+  EditorTab _openDocument({
+    required String uri,
+    required String name,
+    required Uint8List bytes,
+    AppEncoding? forceEncoding,
+  }) {
+    final existingIdx = tabs.indexWhere((t) => t.documentUri == uri);
+    final encoding = forceEncoding ?? TextEncodingCodec.detectBom(bytes);
+    final rawText = TextEncodingCodec.decode(bytes, encoding);
+    final ending = EditorTab.detectLineEnding(rawText);
+    final normalized = rawText.replaceAll('\r\n', '\n').replaceAll('\r', '\n');
+    final resolvedName = name.isNotEmpty ? name : documentDisplayName(uri);
+
+    if (existingIdx >= 0 && forceEncoding != null) {
+      final t = tabs[existingIdx];
+      t.encoding = forceEncoding;
+      t.lineEnding = ending;
+      t.replaceText(normalized, cursorOffset: 0, markDirty: false);
+      selectTab(existingIdx);
+      return t;
+    }
+    if (existingIdx >= 0) {
+      selectTab(existingIdx);
+      return tabs[existingIdx];
+    }
+
+    final tab = newTab(
+      title: resolvedName,
+      content: normalized,
+      documentUri: uri,
+      encoding: encoding,
+      language: CodeLanguageX.detectFromFileName(resolvedName),
+      lineEnding: ending,
+    );
+    tab.markSaved();
+    return tab;
+  }
+
+  /// Reads and opens a SAF document by its persistent `content://` URI.
+  Future<EditorTab?> openDocumentUri(
+    String uri, {
+    AppEncoding? forceEncoding,
+  }) async {
+    if (!bridge.supportsDocuments) return null;
+    final existingIdx = tabs.indexWhere((t) => t.documentUri == uri);
+    if (existingIdx >= 0 && forceEncoding == null) {
+      selectTab(existingIdx);
+      return tabs[existingIdx];
+    }
+    final doc = await bridge.readDocument(uri);
+    final tab = _openDocument(
+      uri: uri,
+      name: doc.name,
+      bytes: doc.bytes,
+      forceEncoding: forceEncoding,
+    );
+    await _addRecent(uri);
+    persistSession();
+    notifyListeners();
+    return tab;
+  }
+
+  /// Saves [tab] to its original location.
+  ///
+  /// * SAF documents (`content://`) are written back through the content
+  ///   resolver into the exact file the user picked — no app-private copy.
+  /// * Real filesystem paths are overwritten in place.
+  /// * New/untitled tabs on Android open the system "Save as" picker so the
+  ///   user chooses the destination instead of the app picking its own folder.
+  Future<bool> saveTab(EditorTab tab, {bool saveAs = false}) async {
     if (tab.isReadOnly) return false;
+    final bytes = TextEncodingCodec.encode(
+      _applyLineEnding(tab.content, tab.lineEnding),
+      tab.encoding,
+    );
+
+    // 1) Existing SAF document: write straight back into the original file.
+    if (!saveAs && tab.documentUri != null) {
+      if (!bridge.supportsDocuments) {
+        throw const FileSystemException(
+            'This document can only be saved on Android');
+      }
+      await bridge.writeDocument(tab.documentUri!, bytes);
+      await _finishSave(tab, tab.documentUri!);
+      return true;
+    }
+
+    // 2) Existing real file path: overwrite the original file in place.
+    if (!saveAs && tab.filePath != null) {
+      final file = File(tab.filePath!);
+      if (!await file.parent.exists()) {
+        await file.parent.create(recursive: true);
+      }
+      await file.writeAsBytes(bytes, flush: true);
+      await _finishSave(tab, file.path);
+      return true;
+    }
+
+    // 3) New/untitled tab (or "Save as"): on Android let the user choose the
+    //    destination through SAF instead of storing an app-private copy.
+    if (bridge.supportsDocuments) {
+      final safeName = PathUtils.sanitizeFileName(tab.title);
+      final created = await bridge.createDocument(name: safeName, bytes: bytes);
+      if (created == null) return false; // user cancelled the system picker
+      tab.documentUri = created.uri;
+      tab.filePath = null;
+      final newName = created.name.isNotEmpty ? created.name : safeName;
+      if (newName != tab.title) {
+        tab.title = newName;
+        tab.setLanguage(CodeLanguageX.detectFromFileName(newName));
+      }
+      await _finishSave(tab, created.uri);
+      return true;
+    }
+
+    // 4) Desktop/host fallback: save inside the local workspace folder.
     if (tab.filePath == null) {
       final dir = await getWorkspaceDir();
       var safeName = PathUtils.sanitizeFileName(tab.title);
@@ -419,16 +633,16 @@ if __name__ == "__main__":
     if (!await file.parent.exists()) {
       await file.parent.create(recursive: true);
     }
-    final bytes = TextEncodingCodec.encode(
-      _applyLineEnding(tab.content, tab.lineEnding),
-      tab.encoding,
-    );
     await file.writeAsBytes(bytes, flush: true);
+    await _finishSave(tab, file.path);
+    return true;
+  }
+
+  Future<void> _finishSave(EditorTab tab, String location) async {
     tab.markSaved();
-    await _addRecent(file.path);
+    await _addRecent(location);
     persistSession();
     notifyListeners();
-    return true;
   }
 
   Future<void> saveAllTabs() async {
@@ -439,8 +653,29 @@ if __name__ == "__main__":
     }
   }
 
-  /// Import any file via Android Storage Access Framework (SAF).
+  /// Opens a file through Android's Storage Access Framework (or the platform
+  /// file picker elsewhere). On Android the picked document is edited in
+  /// place: the original location is remembered in [EditorTab.documentUri]
+  /// and [saveTab] writes directly back to it.
   Future<EditorTab?> importViaSaf() async {
+    if (bridge.supportsDocuments) {
+      try {
+        final doc = await bridge.openDocument();
+        if (doc == null) return null; // user cancelled the system picker
+        final tab = _openDocument(
+          uri: doc.uri,
+          name: doc.name,
+          bytes: doc.bytes,
+        );
+        await _addRecent(doc.uri);
+        persistSession();
+        notifyListeners();
+        return tab;
+      } on MissingPluginException {
+        // Native channel unavailable: fall back to file_picker below.
+      }
+    }
+
     final result = await FilePicker.platform.pickFiles(
       type: FileType.any,
       withData: true,
@@ -473,13 +708,32 @@ if __name__ == "__main__":
     return tab;
   }
 
-  /// Export the active tab via SAF save dialog (with share sheet fallback).
+  /// Saves the active tab as a new file via the system "Save as" dialog
+  /// (with share sheet fallback on platforms without a document picker).
   Future<bool> exportViaSaf(EditorTab tab) async {
     final bytes = TextEncodingCodec.encode(
       _applyLineEnding(tab.content, tab.lineEnding),
       tab.encoding,
     );
     final safeName = PathUtils.sanitizeFileName(tab.title);
+    if (bridge.supportsDocuments) {
+      try {
+        final created =
+            await bridge.createDocument(name: safeName, bytes: bytes);
+        if (created == null) return false; // user cancelled
+        tab.documentUri = created.uri;
+        tab.filePath = null;
+        final newName = created.name.isNotEmpty ? created.name : safeName;
+        if (newName != tab.title) {
+          tab.title = newName;
+          tab.setLanguage(CodeLanguageX.detectFromFileName(newName));
+        }
+        await _finishSave(tab, created.uri);
+        return true;
+      } on MissingPluginException {
+        // Fall through to the legacy picker/share path.
+      }
+    }
     try {
       final savedPath = await FilePicker.platform.saveFile(
         dialogTitle: safeName,
@@ -488,7 +742,9 @@ if __name__ == "__main__":
       );
       if (savedPath != null && savedPath.isNotEmpty) {
         tab.filePath = savedPath;
+        tab.documentUri = null;
         tab.markSaved();
+        await _addRecent(savedPath);
         persistSession();
         notifyListeners();
         return true;
@@ -516,6 +772,18 @@ if __name__ == "__main__":
   }
 
   Future<void> reopenWithEncoding(EditorTab tab, AppEncoding newEncoding) async {
+    if (tab.documentUri != null && bridge.supportsDocuments) {
+      final doc = await bridge.readDocument(tab.documentUri!);
+      _openDocument(
+        uri: doc.uri,
+        name: doc.name,
+        bytes: doc.bytes,
+        forceEncoding: newEncoding,
+      );
+      persistSession();
+      notifyListeners();
+      return;
+    }
     if (tab.filePath != null && await File(tab.filePath!).exists()) {
       await openLocalFile(tab.filePath!, forceEncoding: newEncoding);
     } else {

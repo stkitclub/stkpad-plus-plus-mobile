@@ -40,6 +40,12 @@ if [ -d "android_overlay/app/src/main/res" ]; then
   cp -rf android_overlay/app/src/main/res/* android/app/src/main/res/
 fi
 
+if [ -d "android_overlay/app/src/main/kotlin" ]; then
+  echo "==> Applying SAF + storage permission MainActivity"
+  mkdir -p android/app/src/main/kotlin
+  cp -rf android_overlay/app/src/main/kotlin/. android/app/src/main/kotlin/
+fi
+
 echo "==> Patching AndroidManifest.xml (label, roundIcon, Open-With/Share intent filters)"
 PYTHON_BIN="$(command -v python3 || command -v python || true)"
 if [ -z "$PYTHON_BIN" ]; then
@@ -75,17 +81,28 @@ if manifest.exists():
             '\n                <data android:mimeType="application/javascript" />'
             '\n                <data android:mimeType="application/x-sh" />'
             '\n                <data android:mimeType="application/x-yaml" />'
+            '\n                <data android:mimeType="application/octet-stream" />'
             '\n            </intent-filter>'
             '\n            <intent-filter>'
             '\n                <action android:name="android.intent.action.SEND" />'
+            '\n                <action android:name="android.intent.action.SEND_MULTIPLE" />'
             '\n                <category android:name="android.intent.category.DEFAULT" />'
             '\n                <data android:mimeType="text/*" />'
+            '\n                <data android:mimeType="application/json" />'
+            '\n                <data android:mimeType="application/octet-stream" />'
             '\n            </intent-filter>'
             '\n        </activity>'
         )
         txt = txt.replace("</activity>", view_intent, 1)
+    if 'android.permission.MANAGE_EXTERNAL_STORAGE' not in txt:
+        perms = (
+            '\n    <uses-permission android:name="android.permission.READ_EXTERNAL_STORAGE" android:maxSdkVersion="32" />'
+            '\n    <uses-permission android:name="android.permission.WRITE_EXTERNAL_STORAGE" android:maxSdkVersion="29" />'
+            '\n    <uses-permission android:name="android.permission.MANAGE_EXTERNAL_STORAGE" />\n'
+        )
+        txt = txt.replace('<application', perms + '    <application', 1)
     manifest.write_text(txt, encoding="utf-8")
-    print("Updated AndroidManifest.xml label, roundIcon & Open-With intent filters.")
+    print("Updated AndroidManifest.xml label, roundIcon, Open-With intent filters & storage permissions.")
 PY
 
 echo "==> Fetching Dart packages"

@@ -395,7 +395,9 @@ class _FileBrowserScreenState extends State<FileBrowserScreen> {
                               ),
                             ),
                             ...widget.workspace.recentPaths.map((p) {
-                              final name = p.split(Platform.pathSeparator).last;
+                              final name = WorkspaceController.isDocumentUri(p)
+                                  ? WorkspaceController.documentDisplayName(p)
+                                  : p.split(Platform.pathSeparator).last;
                               return ListTile(
                                 leading: const Icon(Icons.history_rounded, size: 20),
                                 title: Text(name, overflow: TextOverflow.ellipsis),
@@ -407,8 +409,12 @@ class _FileBrowserScreenState extends State<FileBrowserScreen> {
                                 ),
                                 onTap: () async {
                                   try {
-                                    final tab =
-                                        await widget.workspace.openLocalFile(p);
+                                    final tab = WorkspaceController
+                                            .isDocumentUri(p)
+                                        ? await widget.workspace
+                                            .openDocumentUri(p)
+                                        : await widget.workspace
+                                            .openLocalFile(p);
                                     if (!context.mounted) return;
                                     if (tab != null) {
                                       Navigator.pop(context);

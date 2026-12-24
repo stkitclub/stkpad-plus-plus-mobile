@@ -7,6 +7,8 @@ enum AppEncoding {
   utf8Bom,
   utf16le,
   utf16be,
+  utf32le,
+  utf32be,
   iso8859_1,
   windows1251,
   windows1254,
@@ -23,6 +25,10 @@ extension AppEncodingX on AppEncoding {
         return 'utf16le';
       case AppEncoding.utf16be:
         return 'utf16be';
+      case AppEncoding.utf32le:
+        return 'utf32le';
+      case AppEncoding.utf32be:
+        return 'utf32be';
       case AppEncoding.iso8859_1:
         return 'iso8859_1';
       case AppEncoding.windows1251:
@@ -44,6 +50,10 @@ extension AppEncodingX on AppEncoding {
         return 'UTF-16 LE';
       case AppEncoding.utf16be:
         return 'UTF-16 BE';
+      case AppEncoding.utf32le:
+        return 'UTF-32 LE';
+      case AppEncoding.utf32be:
+        return 'UTF-32 BE';
       case AppEncoding.iso8859_1:
         return 'ISO-8859-1';
       case AppEncoding.windows1251:
@@ -66,6 +76,22 @@ class TextEncodingCodec {
 
   /// Detect BOM when opening a raw file.
   static AppEncoding detectBom(Uint8List bytes) {
+    // UTF-32 BOMs must be checked before UTF-16 LE: FF FE 00 00 starts with
+    // the UTF-16 LE BOM prefix FF FE.
+    if (bytes.length >= 4 &&
+        bytes[0] == 0xFF &&
+        bytes[1] == 0xFE &&
+        bytes[2] == 0x00 &&
+        bytes[3] == 0x00) {
+      return AppEncoding.utf32le;
+    }
+    if (bytes.length >= 4 &&
+        bytes[0] == 0x00 &&
+        bytes[1] == 0x00 &&
+        bytes[2] == 0xFE &&
+        bytes[3] == 0xFF) {
+      return AppEncoding.utf32be;
+    }
     if (bytes.length >= 3 &&
         bytes[0] == 0xEF &&
         bytes[1] == 0xBB &&
@@ -77,6 +103,29 @@ class TextEncodingCodec {
     }
     if (bytes.length >= 2 && bytes[0] == 0xFE && bytes[1] == 0xFF) {
       return AppEncoding.utf16be;
+    }
+    // BOM-less UTF-32 heuristic: ASCII-range text has three NUL bytes per
+    // four-byte code unit. Must run before the UTF-16 heuristic.
+    if (bytes.length >= 8 && bytes.length % 4 == 0) {
+      final phaseZeros = [0, 0, 0, 0];
+      for (var i = 0; i < bytes.length; i++) {
+        if (bytes[i] == 0) phaseZeros[i % 4]++;
+      }
+      final quads = bytes.length ~/ 4;
+      bool mostly(int z) => z > quads * 0.4;
+      bool rarely(int z) => z < quads * 0.1;
+      if (mostly(phaseZeros[1]) &&
+          mostly(phaseZeros[2]) &&
+          mostly(phaseZeros[3]) &&
+          rarely(phaseZeros[0])) {
+        return AppEncoding.utf32le;
+      }
+      if (mostly(phaseZeros[0]) &&
+          mostly(phaseZeros[1]) &&
+          mostly(phaseZeros[2]) &&
+          rarely(phaseZeros[3])) {
+        return AppEncoding.utf32be;
+      }
     }
     // BOM-less UTF-16 heuristic: ASCII-range text has alternating NUL bytes.
     if (bytes.length >= 4 && bytes.length.isEven) {
@@ -117,6 +166,10 @@ class TextEncodingCodec {
         return _decodeUtf16(bytes, littleEndian: true);
       case AppEncoding.utf16be:
         return _decodeUtf16(bytes, littleEndian: false);
+      case AppEncoding.utf32le:
+        return _decodeUtf32(bytes, littleEndian: true);
+      case AppEncoding.utf32be:
+        return _decodeUtf32(bytes, littleEndian: false);
       case AppEncoding.iso8859_1:
         return latin1.decode(bytes, allowInvalid: true);
       case AppEncoding.windows1251:
@@ -137,6 +190,10 @@ class TextEncodingCodec {
         return _encodeUtf16(text, littleEndian: true);
       case AppEncoding.utf16be:
         return _encodeUtf16(text, littleEndian: false);
+      case AppEncoding.utf32le:
+        return _encodeUtf32(text, littleEndian: true);
+      case AppEncoding.utf32be:
+        return _encodeUtf32(text, littleEndian: false);
       case AppEncoding.iso8859_1:
         return Uint8List.fromList(
           text.codeUnits.map((c) => c <= 0xFF ? c : 0x3F).toList(),
@@ -181,6 +238,71 @@ class TextEncodingCodec {
         out.add([lo, hi]);
       } else {
         out.add([hi, lo]);
+      }
+    }
+    return out.toBytes();
+  }
+
+  static String _decodeUtf32(Uint8List bytes, {required bool littleEndian}) {
+    var start = 0;
+    if (bytes.length >= 4) {
+      if (littleEndian &&
+          bytes[0] == 0xFF &&
+          bytes[1] == 0xFE &&
+          bytes[2] == 0x00 &&
+          bytes[3] == 0x00) {
+        start = 4;
+      }
+      if (!littleEndian &&
+          bytes[0] == 0x00 &&
+          bytes[1] == 0x00 &&
+          bytes[2] == 0xFE &&
+          bytes[3] == 0xFF) {
+        start = 4;
+      }
+    }
+    final codePoints = <int>[];
+    for (var i = start; i + 3 < bytes.length; i += 4) {
+      final cp = littleEndian
+          ? (bytes[i] |
+              (bytes[i + 1] << 8) |
+              (bytes[i + 2] << 16) |
+              (bytes[i + 3] << 24))
+          : ((bytes[i] << 24) |
+              (bytes[i + 1] << 16) |
+              (bytes[i + 2] << 8) |
+              bytes[i + 3]);
+      if (cp < 0 || cp > 0x10FFFF || (cp >= 0xD800 && cp <= 0xDFFF)) {
+        codePoints.add(0xFFFD);
+      } else {
+        codePoints.add(cp);
+      }
+    }
+    return String.fromCharCodes(codePoints);
+  }
+
+  static Uint8List _encodeUtf32(String text, {required bool littleEndian}) {
+    final out = BytesBuilder(copy: false);
+    if (littleEndian) {
+      out.add([0xFF, 0xFE, 0x00, 0x00]);
+    } else {
+      out.add([0x00, 0x00, 0xFE, 0xFF]);
+    }
+    for (final cp in text.runes) {
+      if (littleEndian) {
+        out.add([
+          cp & 0xFF,
+          (cp >> 8) & 0xFF,
+          (cp >> 16) & 0xFF,
+          (cp >> 24) & 0xFF,
+        ]);
+      } else {
+        out.add([
+          (cp >> 24) & 0xFF,
+          (cp >> 16) & 0xFF,
+          (cp >> 8) & 0xFF,
+          cp & 0xFF,
+        ]);
       }
     }
     return out.toBytes();

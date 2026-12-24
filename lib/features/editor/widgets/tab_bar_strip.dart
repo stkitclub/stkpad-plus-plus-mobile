@@ -57,7 +57,7 @@ class TabBarStrip extends StatelessWidget {
               title: Text(l10n.tr('tabs.duplicate')),
               onTap: () => Navigator.pop(ctx, 'duplicate'),
             ),
-            if (tab.filePath != null)
+            if (tab.hasBackingFile)
               ListTile(
                 leading: const Icon(Icons.link_rounded),
                 title: Text(l10n.tr('tabs.copyPath')),
@@ -113,8 +113,9 @@ class TabBarStrip extends StatelessWidget {
         workspace.duplicateTab(index);
         break;
       case 'copyPath':
-        if (tab.filePath != null) {
-          await Clipboard.setData(ClipboardData(text: tab.filePath!));
+        final location = tab.documentUri ?? tab.filePath;
+        if (location != null) {
+          await Clipboard.setData(ClipboardData(text: location));
           if (context.mounted) {
             ScaffoldMessenger.of(context).showSnackBar(
               SnackBar(content: Text(l10n.tr('common.copied'))),

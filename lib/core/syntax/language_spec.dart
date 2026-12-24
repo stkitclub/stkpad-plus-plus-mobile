@@ -267,7 +267,10 @@ class LanguageKeywords {
     'for', 'from', 'global', 'if', 'import', 'in', 'is', 'lambda', 'nonlocal',
     'not', 'or', 'pass', 'raise', 'return', 'try', 'while', 'with', 'yield',
     'match', 'case', 'print', 'self', 'super', 'len', 'range', 'str', 'int',
-    'float', 'list', 'dict', 'set', 'tuple', 'bool',
+    'float', 'list', 'dict', 'set', 'tuple', 'bool', 'open', 'map', 'filter',
+    'zip', 'enumerate', 'isinstance', 'issubclass', 'getattr', 'setattr',
+    'hasattr', 'sum', 'min', 'max', 'sorted', 'abs', 'round', 'any', 'all',
+    'next', 'iter', 'type', 'object', 'staticmethod', 'classmethod', 'property',
   };
 
   static const Set<String> jsTs = {
@@ -278,7 +281,10 @@ class LanguageKeywords {
     'protected', 'public', 'return', 'static', 'super', 'switch', 'this',
     'throw', 'true', 'try', 'type', 'typeof', 'undefined', 'var', 'void',
     'while', 'with', 'yield', 'async', 'await', 'as', 'from', 'of', 'readonly',
-    'abstract', 'any', 'boolean', 'number', 'string', 'symbol', 'unknown', 'never',
+    'abstract', 'any', 'boolean', 'number', 'string', 'symbol', 'unknown',
+    'never', 'bigint', 'object', 'declare', 'keyof', 'infer', 'is', 'asserts',
+    'satisfies', 'namespace', 'module', 'global', 'override', 'get', 'set',
+    'require', 'constructor',
   };
 
   static const Set<String> cCpp = {
@@ -290,7 +296,12 @@ class LanguageKeywords {
     'false', 'friend', 'namespace', 'new', 'noexcept', 'nullptr', 'operator',
     'override', 'private', 'protected', 'public', 'template', 'this', 'throw',
     'true', 'try', 'typename', 'using', 'virtual', 'std', 'string', 'vector',
-    'include', 'define', 'ifdef', 'endif', 'pragma',
+    'include', 'define', 'ifdef', 'endif', 'pragma', 'ifndef', 'elif',
+    'undef', 'error', 'line', 'const_cast', 'static_cast', 'dynamic_cast',
+    'reinterpret_cast', 'mutable', 'export', 'thread_local', 'alignas',
+    'alignof', 'decltype', 'consteval', 'constinit', 'concept', 'requires',
+    'co_await', 'co_return', 'co_yield', 'char8_t', 'char16_t', 'char32_t',
+    'wchar_t', 'size_t', 'final', 'nullptr_t', 'restrict', '_Bool', '_Complex',
   };
 
   static const Set<String> java = {
@@ -301,6 +312,7 @@ class LanguageKeywords {
     'package', 'private', 'protected', 'public', 'return', 'short', 'static',
     'super', 'switch', 'synchronized', 'this', 'throw', 'throws', 'transient',
     'true', 'try', 'var', 'void', 'volatile', 'while', 'String', 'System',
+    'record', 'sealed', 'permits', 'yield', 'strictfp',
   };
 
   static const Set<String> csharp = {
@@ -314,7 +326,8 @@ class LanguageKeywords {
     'sbyte', 'sealed', 'short', 'sizeof', 'static', 'string', 'struct',
     'switch', 'this', 'throw', 'true', 'try', 'typeof', 'uint', 'ulong',
     'unchecked', 'unsafe', 'ushort', 'using', 'var', 'virtual', 'void',
-    'volatile', 'while', 'record',
+    'volatile', 'while', 'record', 'nameof', 'when', 'init', 'with', 'required',
+    'file', 'scoped', 'dynamic', 'nint', 'nuint', 'global', 'partial',
   };
 
   static const Set<String> php = {
@@ -327,7 +340,8 @@ class LanguageKeywords {
     'isset', 'list', 'match', 'namespace', 'new', 'null', 'or', 'print',
     'private', 'protected', 'public', 'readonly', 'require', 'require_once',
     'return', 'static', 'switch', 'throw', 'trait', 'true', 'try', 'unset',
-    'use', 'var', 'while', 'xor', 'yield',
+    'use', 'var', 'while', 'xor', 'yield', 'enum', 'never', 'mixed', 'iterable',
+    'endl', 'all', 'any',
   };
 
   static const Set<String> sql = {
@@ -339,6 +353,21 @@ class LanguageKeywords {
     'OFFSET', 'DISTINCT', 'UNION', 'ALL', 'CASE', 'WHEN', 'THEN', 'ELSE',
     'END', 'COUNT', 'SUM', 'AVG', 'MIN', 'MAX', 'BEGIN', 'COMMIT', 'ROLLBACK',
     'INT', 'INTEGER', 'VARCHAR', 'TEXT', 'BOOLEAN', 'DATE', 'TIMESTAMP', 'FLOAT',
+    'TRUE', 'FALSE', 'UNKNOWN', 'WITH', 'RECURSIVE', 'RETURNING', 'OVER',
+    'PARTITION', 'WINDOW', 'VIEW', 'TRIGGER', 'FUNCTION', 'PROCEDURE',
+    'DECLARE', 'IF', 'ELSIF', 'LOOP', 'WHILE', 'RETURN', 'REPLACE', 'TRUNCATE',
+    'EXPLAIN', 'USING', 'CROSS', 'NATURAL', 'CAST', 'COALESCE', 'NULLIF',
+    'GREATEST', 'LEAST', 'NOW', 'CURRENT_DATE', 'CURRENT_TIME',
+    'CURRENT_TIMESTAMP', 'TINYINT', 'SMALLINT', 'BIGINT', 'DECIMAL',
+    'NUMERIC', 'CHAR', 'NCHAR', 'NVARCHAR', 'BLOB', 'CLOB', 'JSON', 'JSONB',
+    'UUID', 'SERIAL', 'BIGSERIAL', 'DEFAULT', 'UNIQUE', 'CHECK', 'CONSTRAINT',
+    'AUTO_INCREMENT', 'ENGINE', 'CHARSET', 'COLLATE', 'GRANT', 'REVOKE',
+    'MERGE', 'EXISTS', 'ANY', 'SOME', 'INTERSECT', 'EXCEPT', 'FETCH', 'NEXT',
+    'ROWS', 'ONLY', 'TOP', 'PERCENT', 'TIES', 'LATERAL', 'FILTER', 'WITHIN',
+    'GROUPS', 'RANGE', 'PRECEDING', 'FOLLOWING', 'CURRENT', 'ROW', 'FIRST',
+    'LAST', 'NULLS', 'ABS', 'ROUND', 'FLOOR', 'CEIL', 'LENGTH', 'LOWER',
+    'UPPER', 'TRIM', 'SUBSTRING', 'CONCAT', 'ROW_NUMBER', 'RANK', 'DENSE_RANK',
+    'LAG', 'LEAD',
   };
 
   static const Set<String> bash = {
@@ -347,6 +376,10 @@ class LanguageKeywords {
     'cd', 'ls', 'cp', 'mv', 'rm', 'mkdir', 'chmod', 'chown', 'grep', 'sed',
     'awk', 'cat', 'exit', 'export', 'local', 'readonly', 'return', 'set',
     'shift', 'source', 'true', 'false', 'sudo', 'apt', 'git', 'flutter', 'curl',
+    'read', 'declare', 'typeset', 'unset', 'eval', 'exec', 'trap', 'wait',
+    'kill', 'pwd', 'touch', 'find', 'xargs', 'sort', 'uniq', 'head', 'tail',
+    'wc', 'tee', 'basename', 'dirname', 'realpath', 'which', 'command',
+    'alias', 'let', 'getopts', 'test',
   };
 
   static Set<String> forLanguage(CodeLanguage lang) {

@@ -401,9 +401,199 @@ class BracketDiagnostics {
     '}': '{',
   };
 
+  /// Returns true when the `/` at [index] starts a JS/TS regular expression
+  /// literal rather than a division operator.
+  static bool _startsJsRegex(String source, int index) {
+    var i = index - 1;
+    while (i >= 0) {
+      final c = source[i];
+      if (c == ' ' || c == '\t' || c == '\n' || c == '\r') {
+        i--;
+        continue;
+      }
+      break;
+    }
+    if (i < 0) return true;
+    final prev = source[i];
+    // After a closing paren/bracket/brace, quote or identifier/digit, a slash
+    // is a division operator. Keywords that expect an expression are checked
+    // below for identifier endings.
+    if (prev == ')' || prev == ']' || prev == '}' || prev == '"' || prev == "'"
+        || prev == '`') {
+      return false;
+    }
+    final isIdent = RegExp(r'[A-Za-z0-9_$]').hasMatch(prev);
+    if (!isIdent) return true;
+    var w = i;
+    while (w >= 0 && RegExp(r'[A-Za-z0-9_$]').hasMatch(source[w])) {
+      w--;
+    }
+    final word = source.substring(w + 1, i + 1);
+    const expressionKeywords = {
+      'return',
+      'case',
+      'typeof',
+      'instanceof',
+      'in',
+      'of',
+      'delete',
+      'void',
+      'throw',
+      'new',
+      'yield',
+      'await',
+      'else',
+      'do',
+    };
+    return expressionKeywords.contains(word);
+  }
+
+  static bool _usesJsRegex(CodeLanguage language) =>
+      language == CodeLanguage.javascript ||
+      language == CodeLanguage.typescript;
+
+  /// Checks Python block indentation: unexpected indents, missing indented
+  /// blocks after a `:` header, and dedents that match no outer level.
+  static ValidationIssue? _checkPythonIndentation(String source) {
+    final lines = source.split('\n');
+    final indentStack = <int>[0];
+    var expectIndent = false;
+    var bracketDepth = 0;
+    String? triple;
+    var backslashCont = false;
+    var lineStartOffset = 0;
+
+    for (var li = 0; li < lines.length; li++) {
+      final raw = lines[li];
+      final lineOffset = lineStartOffset;
+      lineStartOffset += raw.length + 1;
+
+      final isLogicalStart =
+          bracketDepth == 0 && triple == null && !backslashCont;
+      final code = StringBuffer();
+      var i = 0;
+      var endedInBackslash = false;
+
+      while (i < raw.length) {
+        if (triple != null) {
+          final close = raw.indexOf(triple, i);
+          if (close == -1) {
+            i = raw.length;
+          } else {
+            i = close + triple.length;
+            triple = null;
+          }
+          continue;
+        }
+        final ch = raw[i];
+        if (ch == '#') break;
+        if (raw.startsWith("'''", i) || raw.startsWith('"""', i)) {
+          final q = raw.substring(i, i + 3);
+          final close = raw.indexOf(q, i + 3);
+          if (close == -1) {
+            triple = q;
+            i = raw.length;
+          } else {
+            i = close + 3;
+          }
+          continue;
+        }
+        if (ch == '"' || ch == "'") {
+          final q = ch;
+          i++;
+          while (i < raw.length) {
+            if (raw[i] == '\\') {
+              i += 2;
+              continue;
+            }
+            if (raw[i] == q) {
+              i++;
+              break;
+            }
+            i++;
+          }
+          continue;
+        }
+        if (ch == '(' || ch == '[' || ch == '{') {
+          bracketDepth++;
+        } else if (ch == ')' || ch == ']' || ch == '}') {
+          if (bracketDepth > 0) bracketDepth--;
+        } else {
+          code.write(ch);
+          if (ch != ' ' && ch != '\t' && ch != '\r') {
+            endedInBackslash = ch == '\\';
+          }
+        }
+        i++;
+      }
+
+      backslashCont = endedInBackslash && bracketDepth == 0 && triple == null;
+      if (!isLogicalStart) continue;
+
+      final trimmed = code.toString().trim();
+      if (trimmed.isEmpty) continue;
+
+      var indent = 0;
+      for (var k = 0; k < raw.length; k++) {
+        final c = raw[k];
+        if (c == ' ') {
+          indent++;
+        } else if (c == '\t') {
+          indent = (indent ~/ 8 + 1) * 8;
+        } else {
+          break;
+        }
+      }
+
+      if (expectIndent) {
+        if (indent <= indentStack.last) {
+          final (line, col) = offsetToLineCol(source, lineOffset);
+          return ValidationIssue(
+            line: line,
+            column: col,
+            offset: lineOffset,
+            message: 'Expected an indented block',
+          );
+        }
+        indentStack.add(indent);
+      } else if (indent > indentStack.last) {
+        final (line, col) = offsetToLineCol(source, lineOffset + indent);
+        return ValidationIssue(
+          line: line,
+          column: col,
+          offset: lineOffset + indent,
+          message: 'Unexpected indent',
+        );
+      } else if (indent < indentStack.last) {
+        while (indentStack.length > 1 && indent < indentStack.last) {
+          indentStack.removeLast();
+        }
+        if (indent != indentStack.last) {
+          final (line, col) = offsetToLineCol(source, lineOffset + indent);
+          return ValidationIssue(
+            line: line,
+            column: col,
+            offset: lineOffset + indent,
+            message: 'Unindent does not match any outer indentation level',
+          );
+        }
+      }
+      expectIndent = trimmed.endsWith(':');
+    }
+    return null;
+  }
+
   static ValidationIssue? check(String source, CodeLanguage language) {
     if (_skipLanguages.contains(language) || source.isEmpty) return null;
+    final issue = _checkBrackets(source, language);
+    if (issue != null) return issue;
+    if (language == CodeLanguage.python) {
+      return _checkPythonIndentation(source);
+    }
+    return null;
+  }
 
+  static ValidationIssue? _checkBrackets(String source, CodeLanguage language) {
     final stack = <({String ch, int offset})>[];
     final len = source.length;
     var i = 0;
@@ -429,6 +619,7 @@ class BracketDiagnostics {
     final usesDashComment = language == CodeLanguage.sql;
     final usesHtmlComment =
         language == CodeLanguage.html || language == CodeLanguage.xml;
+    var inMarkupTag = false;
 
     while (i < len) {
       final ch = source[i];
@@ -436,13 +627,29 @@ class BracketDiagnostics {
       // Block comments
       if (usesSlashComment && ch == '/' && i + 1 < len && source[i + 1] == '*') {
         final end = source.indexOf('*/', i + 2);
-        if (end == -1) break;
+        if (end == -1) {
+          final (line, col) = offsetToLineCol(source, i);
+          return ValidationIssue(
+            line: line,
+            column: col,
+            offset: i,
+            message: 'Unterminated block comment',
+          );
+        }
         i = end + 2;
         continue;
       }
       if (usesHtmlComment && source.startsWith('<!--', i)) {
         final end = source.indexOf('-->', i + 4);
-        if (end == -1) break;
+        if (end == -1) {
+          final (line, col) = offsetToLineCol(source, i);
+          return ValidationIssue(
+            line: line,
+            column: col,
+            offset: i,
+            message: 'Unterminated comment',
+          );
+        }
         i = end + 3;
         continue;
       }
@@ -467,20 +674,77 @@ class BracketDiagnostics {
         continue;
       }
 
+      // JS/TS regex literals (`/\(foo\)/`): brackets inside are pattern text,
+      // not code. Only treat `/` as a regex start where an expression can
+      // begin (not after an identifier, number, `)`, `]` or `}`).
+      if (_usesJsRegex(language) &&
+          ch == '/' &&
+          _startsJsRegex(source, i)) {
+        var j = i + 1;
+        var inClass = false;
+        var closed = false;
+        while (j < len) {
+          final c = source[j];
+          if (c == '\\') {
+            j += 2;
+            continue;
+          }
+          if (c == '\n') break;
+          if (c == '[') {
+            inClass = true;
+          } else if (c == ']') {
+            inClass = false;
+          } else if (c == '/' && !inClass) {
+            j++;
+            while (j < len && RegExp(r'[a-z]').hasMatch(source[j])) {
+              j++;
+            }
+            closed = true;
+            break;
+          }
+          j++;
+        }
+        if (closed) {
+          i = j;
+          continue;
+        }
+      }
+
       // Triple-quoted Python strings ('''...''' / """...""")
       if (language == CodeLanguage.python &&
           (source.startsWith("'''", i) || source.startsWith('"""', i))) {
         final q = source.substring(i, i + 3);
         final end = source.indexOf(q, i + 3);
-        if (end == -1) break;
+        if (end == -1) {
+          final (line, col) = offsetToLineCol(source, i);
+          return ValidationIssue(
+            line: line,
+            column: col,
+            offset: i,
+            message: 'Unterminated string',
+          );
+        }
         i = end + 3;
         continue;
       }
 
+      // Inside HTML/XML, quotes only start strings within a tag; bare
+      // apostrophes in text ("It's") are prose, not unterminated strings.
+      if (usesHtmlComment) {
+        if (ch == '<') {
+          inMarkupTag = true;
+        } else if (ch == '>' && inMarkupTag) {
+          inMarkupTag = false;
+        }
+      }
+
       // Strings ('...', "...", `...`)
-      if (ch == '"' || ch == "'" || ch == '`') {
+      if ((ch == '"' || ch == "'" || ch == '`') &&
+          (!usesHtmlComment || inMarkupTag)) {
         final quote = ch;
+        final start = i;
         final sqlQuote = language == CodeLanguage.sql && quote != '`';
+        var closed = false;
         i++;
         while (i < len) {
           if (source[i] == '\\' && !sqlQuote) {
@@ -494,9 +758,24 @@ class BracketDiagnostics {
               continue;
             }
             i++;
+            closed = true;
             break;
           }
           i++;
+        }
+        // Markup text may contain bare apostrophes ("It's"), so an unmatched
+        // quote is only an error in real programming/data languages.
+        if (!closed &&
+            language != CodeLanguage.html &&
+            language != CodeLanguage.xml &&
+            language != CodeLanguage.markdown) {
+          final (line, col) = offsetToLineCol(source, start);
+          return ValidationIssue(
+            line: line,
+            column: col,
+            offset: start,
+            message: 'Unterminated string',
+          );
         }
         continue;
       }

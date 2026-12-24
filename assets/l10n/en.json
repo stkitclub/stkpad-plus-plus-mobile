@@ -59,6 +59,8 @@
     "codeFolding": "Code folding",
     "foldAll": "Fold all",
     "unfoldAll": "Unfold all",
+    "tapLineToEdit": "Tap a line to edit",
+    "editAction": "Edit",
     "wordWrap": "Word wrap",
     "readOnly": "Read-only",
     "readWrite": "Edit mode",
@@ -107,8 +109,8 @@
   "files": {
     "title": "File browser",
     "browseLocal": "Browse local files",
-    "importSaf": "Import file (SAF)",
-    "exportSaf": "Export file (SAF)",
+    "importSaf": "Open file (system picker)",
+    "exportSaf": "Save as (system picker)",
     "save": "Save",
     "saveAs": "Save as",
     "saveAll": "Save all",
@@ -137,6 +139,8 @@
     "utf8Bom": "UTF-8 (with BOM)",
     "utf16le": "UTF-16 LE",
     "utf16be": "UTF-16 BE",
+    "utf32le": "UTF-32 LE",
+    "utf32be": "UTF-32 BE",
     "iso8859_1": "ISO-8859-1 (Latin-1)",
     "windows1251": "Windows-1251 (Cyrillic)",
     "windows1254": "Windows-1254 (Turkish)",
@@ -289,5 +293,23 @@
     "diagnosticsOk": "OK",
     "diagnosticsIssue": "Line {line}, Col {col}: {msg}",
     "copyHash": "Copy hash"
+  },
+  "permissions": {
+    "title": "Storage access",
+    "subtitle": "Permissions & file access",
+    "statusGranted": "Storage access granted",
+    "statusDenied": "Storage access not granted",
+    "reason": "STKPad++ edits the files you pick in their original location through Android's document picker. Direct access to the Download/STKPadWorkspace folder needs additional storage permission.",
+    "allFiles": "All files access",
+    "allFilesDesc": "Required on Android 11+ to read and write files directly in shared folders such as Download.",
+    "legacy": "Storage permission",
+    "legacyDesc": "Required on Android 6-10 to read and write files in shared storage.",
+    "safTitle": "Document picker (Storage Access Framework)",
+    "safDesc": "Opening and saving any file through the system picker never needs extra permissions; Android grants access to that single file.",
+    "grant": "Grant access",
+    "refresh": "Refresh status",
+    "promptTitle": "Allow storage access?",
+    "promptBody": "STKPad++ saves your edits directly to the original file. Grant storage access so the workspace folder in Download can be read and written directly. You can also skip this and pick files with the system document picker.",
+    "later": "Later"
   }
 }
