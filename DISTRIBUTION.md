@@ -14,9 +14,9 @@ Binary artifacts (`.apk`, `.aab`, `build/`, `dist/`) are **not committed** to th
 
 ## Versioning
 
-- App version: see `version:` in `pubspec.yaml` (`0.4.0+4` at the time of writing).
-- Human-readable build label: `AppBrand.appVersion` in `lib/core/constants/app_brand.dart` (keep in sync with `pubspec.yaml`).
-- Before a release, update both values, update `README.md`/`CHANGELOG` if present, and tag the commit (e.g. `v0.4.0`).
+- App version: see `version:` in `pubspec.yaml` (`0.7.1+7` at the time of writing).
+- Human-readable build label: `AppBrand.appVersion` and `AppBrand.buildNumber` in `lib/core/constants/app_brand.dart` (keep in sync with `pubspec.yaml`; enforced by `test/l10n/l10n_parity_test.dart` and `test/release/release_docs_test.dart`).
+- Before a release, update both values, update `CHANGELOG.md`/`README.md`, and tag the commit (e.g. `v0.7.1`).
 
 ## Automated distribution via GitHub Actions
 
@@ -71,11 +71,14 @@ Then add the signing config to `android/app/build.gradle.kts` (or `build.gradle`
 
 ## Release checklist
 
-- [ ] `pubspec.yaml` version/build number bumped
-- [ ] `AppBrand.appVersion` matches
+- [ ] `pubspec.yaml` version/build number bumped (current: `0.7.1+7`)
+- [ ] `AppBrand.appVersion` / `AppBrand.buildNumber` match
+- [ ] `CHANGELOG.md` updated and tagged (e.g. `v0.7.1`)
+- [ ] `THIRD_PARTY_NOTICES.md` matches `pubspec.lock` (rerun `flutter pub deps --no-dev --style=compact` if dependencies changed)
+- [ ] `PRIVACY.md`, `SECURITY.md`, `CONTRIBUTING.md`, `CODE_OF_CONDUCT.md`, `LICENSE` present and current (`test/release/release_docs_test.dart` enforces presence/version)
 - [ ] `dart format --output=none --set-exit-if-changed lib` (or `flutter format`)
 - [ ] `flutter analyze --no-pub` is clean
-- [ ] `flutter test --no-pub` passes (unit + widget smoke tests)
+- [ ] `flutter test --no-pub` passes (185 unit + widget + release tests)
 - [ ] CI workflow is green and `STKPad++-Mobile-Release-APK` artifact downloads
 - [ ] Smoke-test on a physical Android device: launch, open file, edit, save, import/export, preview, settings/locale switch
 - [ ] Create GitHub Release and attach the APK if a public binary is desired

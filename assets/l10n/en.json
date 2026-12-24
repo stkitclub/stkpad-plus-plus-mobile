@@ -226,7 +226,8 @@
     "repoLabel": "GitHub repository",
     "techStackLabel": "Tech stack",
     "techStackValue": "Flutter • Material 3 • GitHub Actions CI",
-    "licenseNote": "Built for IT Club STK"
+    "licenseNote": "MIT License · Built for IT Club STK",
+    "viewLicenses": "Open-source licenses"
   },
   "common": {
     "ok": "OK",

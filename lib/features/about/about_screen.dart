@@ -184,6 +184,30 @@ class AboutScreen extends StatelessWidget {
                 ],
               ),
             ),
+            const SizedBox(height: 12),
+            Card(
+              child: ListTile(
+                leading: const Icon(Icons.article_outlined),
+                title: Text(l10n.tr('about.viewLicenses')),
+                subtitle: const Text('MIT · Flutter · Dart · Pub packages'),
+                trailing: const Icon(Icons.chevron_right_rounded),
+                onTap: () => showLicensePage(
+                  context: context,
+                  applicationName: l10n.tr('app.name'),
+                  applicationVersion: AppBrand.appVersion,
+                  applicationLegalese: l10n.tr('about.licenseNote'),
+                  applicationIcon: ClipRRect(
+                    borderRadius: BorderRadius.circular(AppRadii.sm),
+                    child: Image.asset(
+                      AppBrand.appIcon,
+                      width: 40,
+                      height: 40,
+                      fit: BoxFit.cover,
+                    ),
+                  ),
+                ),
+              ),
+            ),
             const SizedBox(height: 16),
             Text(
               l10n.tr('about.licenseNote'),

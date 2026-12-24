@@ -6,7 +6,7 @@ import 'package:provider/provider.dart';
 import 'core/l10n/app_localizations.dart';
 import 'core/l10n/app_settings_controller.dart';
 import 'core/services/workspace_controller.dart';
-import 'features/editor/editor_screen.dart';
+import 'features/splash/app_root.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -38,6 +38,8 @@ class STKPadApp extends StatelessWidget {
       debugShowCheckedModeBanner: false,
       onGenerateTitle: (context) => AppLocalizations.of(context).tr('app.name'),
       theme: settings.themeData,
+      themeAnimationDuration: const Duration(milliseconds: 360),
+      themeAnimationCurve: Curves.easeOutCubic,
       locale: settings.locale,
       supportedLocales: AppLocalizations.supportedLocales,
       localizationsDelegates: const [
@@ -46,7 +48,7 @@ class STKPadApp extends StatelessWidget {
         GlobalWidgetsLocalizations.delegate,
         GlobalCupertinoLocalizations.delegate,
       ],
-      home: const EditorScreen(),
+      home: const AppRoot(),
     );
   }
 }

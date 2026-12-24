@@ -322,7 +322,8 @@ class TabBarStrip extends StatelessWidget {
                   onTap: () => workspace.selectTab(index),
                   onLongPress: () => _showTabMenu(context, index),
                   child: AnimatedContainer(
-                    duration: const Duration(milliseconds: 140),
+                    duration: const Duration(milliseconds: 220),
+                    curve: Curves.easeOutCubic,
                     padding: const EdgeInsets.symmetric(horizontal: 10),
                     decoration: BoxDecoration(
                       color: active ? tokens.tabActiveBackground : Colors.transparent,

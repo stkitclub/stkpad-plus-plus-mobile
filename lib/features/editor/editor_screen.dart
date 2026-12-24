@@ -1345,9 +1345,22 @@ class _EditorScreenState extends State<EditorScreen> with WidgetsBindingObserver
                       }
                     }
                   : null,
-              child: Container(
-                color: syntax.editorBackground,
-                child: hasActiveFolds
+              child: AnimatedSwitcher(
+                duration: const Duration(milliseconds: 220),
+                switchInCurve: Curves.easeOutCubic,
+                switchOutCurve: Curves.easeInCubic,
+                transitionBuilder: (child, animation) => FadeTransition(
+                  opacity: animation,
+                  child: ScaleTransition(
+                    scale: Tween<double>(begin: 0.992, end: 1.0)
+                        .animate(animation),
+                    child: child,
+                  ),
+                ),
+                child: Container(
+                  key: ValueKey('editor-surface-${hasActiveFolds ? 'folded' : 'edit'}'),
+                  color: syntax.editorBackground,
+                  child: hasActiveFolds
                     ? _buildInlineFoldedView(
                         tab: tab,
                         blocks: foldBlocks,
@@ -1405,6 +1418,7 @@ class _EditorScreenState extends State<EditorScreen> with WidgetsBindingObserver
                           ),
                         ],
                       ),
+              ),
               ),
             ),
           ),

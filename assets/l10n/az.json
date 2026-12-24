@@ -226,7 +226,8 @@
     "repoLabel": "GitHub deposu",
     "techStackLabel": "Texnologiya yığını",
     "techStackValue": "Flutter • Material 3 • GitHub Actions CI",
-    "licenseNote": "IT Club STK üçün hazırlanmışdır"
+    "licenseNote": "MIT License · IT Club STK üçün hazırlanmışdır",
+    "viewLicenses": "Açıq mənbə lisenziyaları"
   },
   "common": {
     "ok": "Oldu",

@@ -226,7 +226,8 @@
     "repoLabel": "Репозиторий GitHub",
     "techStackLabel": "Стек технологий",
     "techStackValue": "Flutter • Material 3 • GitHub Actions CI",
-    "licenseNote": "Создано для IT Club STK"
+    "licenseNote": "MIT License · Создано для IT Club STK",
+    "viewLicenses": "Лицензии открытого кода"
   },
   "common": {
     "ok": "ОК",

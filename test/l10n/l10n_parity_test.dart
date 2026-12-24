@@ -85,8 +85,8 @@ void main() {
       for (final lang in CodeLanguage.values) {
         expect(englishKeys, contains(lang.l10nKey));
       }
-      for (final enc in ['utf8', 'utf8Bom', 'utf16le', 'utf16be', 'iso8859_1',
-        'windows1251', 'windows1254']) {
+      for (final enc in ['utf8', 'utf8Bom', 'utf16le', 'utf16be', 'utf32le',
+        'utf32be', 'iso8859_1', 'windows1251', 'windows1254']) {
         expect(englishKeys, contains('encodings.$enc'));
       }
     });
@@ -113,9 +113,21 @@ void main() {
 
     test('brand metadata is internally consistent', () {
       expect(AppBrand.appVersion, matches(RegExp(r'^\d+\.\d+\.\d+$')));
+      expect(AppBrand.buildNumber, greaterThan(0));
       expect(AppBrand.supportedLocales, containsAll(['az', 'tr', 'en', 'ru']));
       expect(AppBrand.languageDisplayName('az'), 'Azərbaycan');
       expect(AppBrand.languageDisplayName('xx'), 'XX');
+    });
+
+    test('pubspec version matches AppBrand.appVersion and build number', () {
+      final pubspec = File('pubspec.yaml').readAsStringSync();
+      final match =
+          RegExp(r'^version:\s*([0-9]+\.[0-9]+\.[0-9]+)\+([0-9]+)\s*$', multiLine: true)
+              .firstMatch(pubspec);
+      expect(match, isNotNull, reason: 'pubspec version must use X.Y.Z+N');
+      expect(match!.group(1), AppBrand.appVersion);
+      expect(int.parse(match.group(2)!), AppBrand.buildNumber);
+      expect(AppBrand.appVersion, '0.7.1');
     });
   });
 }

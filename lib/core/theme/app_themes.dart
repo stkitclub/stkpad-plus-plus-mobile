@@ -1,4 +1,5 @@
 import 'package:material_ui/material_ui.dart';
+import 'app_page_transitions.dart';
 
 /// Identifiers for the 5 built-in editor & UI themes.
 enum AppThemeId {
@@ -406,6 +407,7 @@ class AppThemes {
       ),
       iconTheme: IconThemeData(color: s.onSurface, size: 22),
       splashFactory: InkRipple.splashFactory,
+      pageTransitionsTheme: appPageTransitionsTheme,
       appBarTheme: AppBarTheme(
         backgroundColor: s.surface,
         foregroundColor: s.onSurface,
