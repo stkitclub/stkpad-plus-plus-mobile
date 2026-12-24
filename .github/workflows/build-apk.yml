@@ -48,6 +48,13 @@ jobs:
           if [ ! -d "android" ]; then
             echo "Generating Android/Gradle scaffolding..."
             flutter create --platforms=android --org az.edu.adnsu.stk.itclub --project-name stkpad_mobile .
+            # `flutter create` drops a template test/widget_test.dart that
+            # references the placeholder `MyApp`; the real smoke test lives in
+            # test/widget/app_smoke_test.dart, so remove the template.
+            if [ -f "test/widget_test.dart" ] && grep -q "MyApp" "test/widget_test.dart"; then
+              rm -f test/widget_test.dart
+              echo "Removed generated template test/widget_test.dart"
+            fi
           fi
 
       - name: Apply STKPad++ adaptive icons, colors, label & Open-With intent
