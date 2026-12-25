@@ -341,7 +341,9 @@ class _PreviewScreenState extends State<PreviewScreen> {
           ),
         ],
       ),
-      body: Column(
+      body: SafeArea(
+        top: false,
+        child: Column(
         children: [
           Expanded(
             child: _showRaw
@@ -365,6 +367,7 @@ class _PreviewScreenState extends State<PreviewScreen> {
           if (_isHtml && _showConsole && !_showRaw)
             _buildConsoleDrawer(l10n, theme),
         ],
+      ),
       ),
     );
   }

@@ -1,6 +1,6 @@
 {
   "app": {
-    "name": "STKPad++ Mobile",
+    "name": "STKPad++",
     "shortName": "STKPad++",
     "owner": "IT Club — ADNSU bünyesinde Sanayi ve Teknoloji Koleji",
     "underOrg": "TGT STK",
@@ -87,7 +87,9 @@
     "trimWhitespace": "Gereksiz boşlukları temizle",
     "uppercase": "Büyük harf",
     "lowercase": "Küçük harf",
-    "showWhitespace": "Boşluk karakterlerini göster"
+    "showWhitespace": "Boşluk karakterlerini göster",
+    "fullscreen": "Tam ekran",
+    "exitFullscreen": "Tam ekrandan çık"
   },
   "search": {
     "title": "Bul ve Değiştir",
@@ -132,7 +134,10 @@
     "characters": "Karakter",
     "words": "Sözcük",
     "lines": "Satır",
-    "selection": "Seçim"
+    "selection": "Seçim",
+    "fileActions": "Dosya işlemleri",
+    "open": "Aç",
+    "removeRecent": "Listeden kaldır"
   },
   "encodings": {
     "utf8": "UTF-8",
@@ -206,12 +211,42 @@
     "autosave": "Otomatik kaydetme",
     "restoreSession": "Son oturumu geri yükle",
     "keyboardToolbar": "Klavye üstü geliştirici araç çubuğu",
-    "hapticFeedback": "Dokunsal geri bildirim"
+    "hapticFeedback": "Dokunsal geri bildirim",
+    "windowsIntegration": "Windows entegrasyonu",
+    "openWith": "'Birlikte aç' menüsünde göster",
+    "openWithSubtitle": "STKPad++'ı kullanıcı hesabınızda metin ve kod dosyaları için kaydeder (yönetici hakkı gerekmez).",
+    "openWithRegistered": "Windows 'Birlikte aç' menüsünde listeleniyor",
+    "openWithNotRegistered": "Henüz kaydedilmedi",
+    "openWithFailed": "Windows dosya ilişkilendirmeleri güncellenemedi",
+    "openWithDone": "Windows dosya entegrasyonu güncellendi"
   },
   "toolbar": {
     "customize": "Araç çubuğunu özelleştir",
     "reset": "Varsayılana sıfırla",
-    "label": "Geliştirici çubuğu"
+    "label": "Geliştirici çubuğu",
+    "addCustom": "Özel simge ekle",
+    "customSection": "Özel simgeler",
+    "builtInSection": "Yerleşik simgeler",
+    "customSymbol": "Simge",
+    "customSymbolHint": "Örneğin: => veya ::",
+    "customName": "Ad (ipucu)",
+    "customNameHint": "İsteğe bağlı kısa açıklama",
+    "customCategory": "Kategori",
+    "categoryBrackets": "Parantezler",
+    "categoryOperators": "Operatörler",
+    "categoryPunctuation": "Noktalama",
+    "categoryQuotes": "Tırnaklar",
+    "categoryOther": "Diğer",
+    "insertMode": "Ekleme sonrası imleç",
+    "insertAtEnd": "Simgeden sonra",
+    "insertInside": "Çiftin içinde",
+    "customAdded": "Özel simge eklendi",
+    "symbolRequired": "Bir simge girin",
+    "symbolTooLong": "Simge 1–4 karakter olmalıdır",
+    "symbolExists": "Zaten araç çubuğunda",
+    "remove": "Kaldır",
+    "saved": "Araç çubuğu güncellendi",
+    "tapToRemove": "Özel simgeyi kaldırmak için sağ tıklayın veya basılı tutun"
   },
   "about": {
     "title": "Hakkında",
@@ -245,7 +280,9 @@
     "done": "Bitti",
     "yes": "Evet",
     "no": "Hayır",
-    "search": "Ara"
+    "search": "Ara",
+    "refresh": "Yenile",
+    "add": "Ekle"
   },
   "phase3": {
     "autoClosePairs": "Parantez ve tırnakları otomatik kapat",
@@ -312,5 +349,16 @@
     "promptTitle": "Depolama erişimine izin verilsin mi?",
     "promptBody": "STKPad++ değişiklikleri doğrudan özgün dosyaya kaydeder. Download içindeki çalışma klasörüne doğrudan erişim için depolama izni verin. İstemezseniz dosyaları sistem belge seçicisiyle de açabilirsiniz.",
     "later": "Sonra"
+  },
+  "shortcuts": {
+    "title": "Klavye kısayolları",
+    "hint": "Bu kısayollarla işinizi hızlandırın.",
+    "file": "Dosya",
+    "edit": "Düzenleme",
+    "view": "Görünüm",
+    "navigation": "Gezinme",
+    "openFile": "Dosya aç",
+    "switchTab": "Sonraki / önceki sekme",
+    "fullscreen": "Tam ekranı aç/kapat"
   }
 }

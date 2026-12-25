@@ -1,6 +1,6 @@
 # Privacy Policy — STKPad++ Mobile
 
-**Last updated:** 2026-12-25 · **Applies to:** version 1.0.0 and later
+**Last updated:** 2026-12-25 · **Applies to:** version 1.1.0 and later
 
 STKPad++ Mobile is an offline code and text editor developed by **IT Club STK
 (Industry and Technology College under ASOIU)**. This policy explains what

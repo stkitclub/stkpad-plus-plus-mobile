@@ -5,6 +5,7 @@ import '../../core/l10n/app_localizations.dart';
 import '../../core/l10n/app_settings_controller.dart';
 import '../../core/theme/app_themes.dart';
 import '../about/about_screen.dart';
+import '../editor/widgets/custom_symbol_dialog.dart';
 import '../permissions/storage_permissions_screen.dart';
 
 /// Complete settings screen for language, themes, editor ergonomics, and customizable toolbar.
@@ -28,7 +29,8 @@ class SettingsScreen extends StatelessWidget {
           return SafeArea(
             child: Padding(
               padding: const EdgeInsets.fromLTRB(16, 4, 16, 16),
-              child: Column(
+              child: SingleChildScrollView(
+                child: Column(
                 mainAxisSize: MainAxisSize.min,
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
@@ -85,6 +87,62 @@ class SettingsScreen extends StatelessWidget {
                       );
                     }).toList(),
                   ),
+                  if (settings.customSymbols.isNotEmpty) ...[
+                    const SizedBox(height: 14),
+                    Text(
+                      l10n.tr('toolbar.customSection'),
+                      style: Theme.of(ctx).textTheme.labelMedium,
+                    ),
+                    const SizedBox(height: 8),
+                    Wrap(
+                      spacing: 8,
+                      runSpacing: 8,
+                      children: settings.customSymbols.map((entry) {
+                        return InputChip(
+                          label: Text(
+                            entry.symbol,
+                            style: const TextStyle(
+                              fontFamily: 'monospace',
+                              fontWeight: FontWeight.w700,
+                            ),
+                          ),
+                          tooltip: entry.tooltip,
+                          deleteButtonTooltipMessage: l10n.tr('toolbar.remove'),
+                          onDeleted: () async {
+                            await settings
+                                .removeCustomToolbarSymbol(entry.symbol);
+                            setSheetState(() {});
+                          },
+                        );
+                      }).toList(),
+                    ),
+                  ],
+                  const SizedBox(height: 12),
+                  Align(
+                    alignment: Alignment.centerLeft,
+                    child: OutlinedButton.icon(
+                      onPressed: () async {
+                        final entry = await showAddCustomSymbolDialog(
+                          ctx,
+                          settings: settings,
+                        );
+                        if (entry == null) return;
+                        final added =
+                            await settings.addCustomToolbarSymbol(entry);
+                        if (!ctx.mounted) return;
+                        setSheetState(() {});
+                        if (!added) {
+                          ScaffoldMessenger.of(ctx).showSnackBar(
+                            SnackBar(
+                              content: Text(l10n.tr('toolbar.symbolExists')),
+                            ),
+                          );
+                        }
+                      },
+                      icon: const Icon(Icons.add_rounded, size: 18),
+                      label: Text(l10n.tr('toolbar.addCustom')),
+                    ),
+                  ),
                   const SizedBox(height: 16),
                   FilledButton(
                     onPressed: () async {
@@ -94,6 +152,7 @@ class SettingsScreen extends StatelessWidget {
                     child: Text(l10n.tr('common.apply')),
                   ),
                 ],
+                ),
               ),
             ),
           );
@@ -111,7 +170,9 @@ class SettingsScreen extends StatelessWidget {
       appBar: AppBar(
         title: Text(l10n.tr('settings.title')),
       ),
-      body: ListView(
+      body: SafeArea(
+        top: false,
+        child: ListView(
         padding: const EdgeInsets.fromLTRB(16, 16, 16, 32),
         children: [
           _SectionLabel(text: l10n.tr('settings.language')),
@@ -305,6 +366,7 @@ class SettingsScreen extends StatelessWidget {
             ),
           ),
         ],
+        ),
       ),
     );
   }

@@ -107,7 +107,7 @@ void main() {
     test('JSON template is valid JSON and uses the app version', () {
       final template = CodeSnippets.templateFor(CodeLanguage.json);
       final decoded = json.decode(template) as Map<String, dynamic>;
-      expect(decoded['app'], 'STKPad++ Mobile');
+      expect(decoded['app'], 'STKPad++');
       expect(decoded['version'], AppBrand.appVersion);
     });
 
@@ -127,7 +127,7 @@ void main() {
       expect(match, isNotNull, reason: 'pubspec version must use X.Y.Z+N');
       expect(match!.group(1), AppBrand.appVersion);
       expect(int.parse(match.group(2)!), AppBrand.buildNumber);
-      expect(AppBrand.appVersion, '1.0.0');
+      expect(AppBrand.appVersion, '1.1.0');
     });
   });
 }

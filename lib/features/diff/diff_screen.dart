@@ -67,7 +67,9 @@ class _DiffScreenState extends State<DiffScreen> {
           ),
         ],
       ),
-      body: Column(
+      body: SafeArea(
+        top: false,
+        child: Column(
         children: [
           Padding(
             padding: const EdgeInsets.fromLTRB(12, 8, 12, 6),
@@ -231,6 +233,7 @@ class _DiffScreenState extends State<DiffScreen> {
                   ),
           ),
         ],
+      ),
       ),
     );
   }

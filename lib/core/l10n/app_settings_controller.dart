@@ -1,7 +1,9 @@
 import 'dart:async';
+import 'dart:convert';
 import 'package:material_ui/material_ui.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import '../constants/app_brand.dart';
+import '../models/toolbar_custom_symbol.dart';
 import '../theme/app_themes.dart';
 
 /// Persistent app-level controller for instant language, theme, editor & toolbar preferences.
@@ -26,6 +28,7 @@ class AppSettingsController extends ChangeNotifier {
   static const String _prefRestoreSessionKey = 'stkpad_restore_session';
   static const String _prefShowToolbarKey = 'stkpad_show_toolbar';
   static const String _prefToolbarSymbolsKey = 'stkpad_toolbar_symbols';
+  static const String _prefCustomSymbolsKey = 'stkpad_custom_toolbar_symbols';
 
   static const List<int> allowedTabSizes = [2, 4, 8];
 
@@ -47,6 +50,7 @@ class AppSettingsController extends ChangeNotifier {
   bool _restoreSession = true;
   bool _showKeyboardToolbar = true;
   List<String> _toolbarSymbols = List<String>.from(defaultToolbarSymbols);
+  List<ToolbarCustomSymbol> _customSymbols = [];
   Timer? _fontPersistTimer;
 
   Locale get locale => _locale;
@@ -64,6 +68,66 @@ class AppSettingsController extends ChangeNotifier {
   bool get restoreSession => _restoreSession;
   bool get showKeyboardToolbar => _showKeyboardToolbar;
   List<String> get toolbarSymbols => List.unmodifiable(_toolbarSymbols);
+  List<ToolbarCustomSymbol> get customSymbols =>
+      List.unmodifiable(_customSymbols);
+
+  /// Validates a new custom symbol and returns an error code
+  /// (`required`, `tooLong`, `exists`) or null when it can be added.
+  static String? validateCustomSymbol(
+    String raw, {
+    required Iterable<String> toolbarSymbols,
+    required Iterable<ToolbarCustomSymbol> customSymbols,
+  }) {
+    final symbol = raw.trim();
+    if (symbol.isEmpty) return 'required';
+    if (symbol.runes.length > ToolbarCustomSymbol.maxSymbolLength) {
+      return 'tooLong';
+    }
+    if (customSymbols.any((c) => c.symbol == symbol) ||
+        toolbarSymbols.contains(symbol)) {
+      return 'exists';
+    }
+    return null;
+  }
+
+  /// Adds [entry] to the developer toolbar. Returns false when invalid or a
+  /// duplicate.
+  Future<bool> addCustomToolbarSymbol(ToolbarCustomSymbol entry) async {
+    final symbol = entry.symbol.trim();
+    final error = validateCustomSymbol(
+      symbol,
+      toolbarSymbols: _toolbarSymbols,
+      customSymbols: _customSymbols,
+    );
+    if (error != null) return false;
+    _customSymbols = [
+      ..._customSymbols,
+      entry.copyWith(symbol: symbol, name: entry.name.trim()),
+    ];
+    notifyListeners();
+    await _persistCustomSymbols();
+    return true;
+  }
+
+  Future<void> removeCustomToolbarSymbol(String symbol) async {
+    if (!_customSymbols.any((c) => c.symbol == symbol)) return;
+    _customSymbols =
+        _customSymbols.where((c) => c.symbol != symbol).toList(growable: false);
+    notifyListeners();
+    await _persistCustomSymbols();
+  }
+
+  Future<void> _persistCustomSymbols() async {
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      await prefs.setString(
+        _prefCustomSymbolsKey,
+        json.encode(_customSymbols.map((c) => c.toJson()).toList()),
+      );
+    } catch (_) {
+      // Preference persistence is best-effort.
+    }
+  }
 
   /// Snaps arbitrary tab sizes to the values offered by the settings dropdown.
   static int snapTabSize(int value) {
@@ -111,6 +175,29 @@ class AppSettingsController extends ChangeNotifier {
       final savedSyms = prefs.getStringList(_prefToolbarSymbolsKey);
       if (savedSyms != null && savedSyms.isNotEmpty) {
         _toolbarSymbols = List<String>.from(savedSyms);
+      }
+      final rawCustom = prefs.getString(_prefCustomSymbolsKey);
+      if (rawCustom != null && rawCustom.isNotEmpty) {
+        try {
+          final decoded = json.decode(rawCustom);
+          if (decoded is List) {
+            final parsed = <ToolbarCustomSymbol>[];
+            for (final item in decoded) {
+              if (item is Map<String, dynamic>) {
+                final entry = ToolbarCustomSymbol.fromJson(item);
+                if (entry.symbol.isNotEmpty &&
+                    entry.symbol.runes.length <=
+                        ToolbarCustomSymbol.maxSymbolLength &&
+                    !parsed.any((e) => e.symbol == entry.symbol)) {
+                  parsed.add(entry);
+                }
+              }
+            }
+            _customSymbols = parsed;
+          }
+        } catch (_) {
+          _customSymbols = [];
+        }
       }
       notifyListeners();
     } catch (_) {

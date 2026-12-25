@@ -86,7 +86,9 @@ class _StoragePermissionsScreenState extends State<StoragePermissionsScreen>
 
     return Scaffold(
       appBar: AppBar(title: Text(l10n.tr('permissions.title'))),
-      body: ListView(
+      body: SafeArea(
+        top: false,
+        child: ListView(
         padding: const EdgeInsets.fromLTRB(16, 16, 16, 32),
         children: [
           Card(
@@ -174,6 +176,7 @@ class _StoragePermissionsScreenState extends State<StoragePermissionsScreen>
             label: Text(l10n.tr('permissions.refresh')),
           ),
         ],
+      ),
       ),
     );
   }

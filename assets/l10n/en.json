@@ -1,6 +1,6 @@
 {
   "app": {
-    "name": "STKPad++ Mobile",
+    "name": "STKPad++",
     "shortName": "STKPad++",
     "owner": "IT Club — Industry and Technology College under ASOIU (STK)",
     "underOrg": "TGT STK",
@@ -87,7 +87,9 @@
     "trimWhitespace": "Trim trailing whitespace",
     "uppercase": "UPPERCASE",
     "lowercase": "lowercase",
-    "showWhitespace": "Show whitespace"
+    "showWhitespace": "Show whitespace",
+    "fullscreen": "Full screen",
+    "exitFullscreen": "Exit full screen"
   },
   "search": {
     "title": "Find & Replace",
@@ -132,7 +134,10 @@
     "characters": "Characters",
     "words": "Words",
     "lines": "Lines",
-    "selection": "Selection"
+    "selection": "Selection",
+    "fileActions": "File actions",
+    "open": "Open",
+    "removeRecent": "Remove from list"
   },
   "encodings": {
     "utf8": "UTF-8",
@@ -206,12 +211,42 @@
     "autosave": "Autosave",
     "restoreSession": "Restore previous session",
     "keyboardToolbar": "Developer keyboard toolbar",
-    "hapticFeedback": "Haptic feedback"
+    "hapticFeedback": "Haptic feedback",
+    "windowsIntegration": "Windows integration",
+    "openWith": "Show in 'Open with' menu",
+    "openWithSubtitle": "Registers STKPad++ for text and code files in your user account (no admin rights needed).",
+    "openWithRegistered": "Listed in the Windows 'Open with' menu",
+    "openWithNotRegistered": "Not registered yet",
+    "openWithFailed": "Could not update Windows file associations",
+    "openWithDone": "Windows file integration updated"
   },
   "toolbar": {
     "customize": "Customize toolbar",
     "reset": "Reset to default",
-    "label": "Dev toolbar"
+    "label": "Dev toolbar",
+    "addCustom": "Add custom symbol",
+    "customSection": "Custom symbols",
+    "builtInSection": "Built-in symbols",
+    "customSymbol": "Symbol",
+    "customSymbolHint": "For example: => or ::",
+    "customName": "Name (tooltip)",
+    "customNameHint": "Optional short description",
+    "customCategory": "Category",
+    "categoryBrackets": "Brackets",
+    "categoryOperators": "Operators",
+    "categoryPunctuation": "Punctuation",
+    "categoryQuotes": "Quotes",
+    "categoryOther": "Other",
+    "insertMode": "Cursor after insert",
+    "insertAtEnd": "After the symbol",
+    "insertInside": "Inside the pair",
+    "customAdded": "Custom symbol added",
+    "symbolRequired": "Enter a symbol",
+    "symbolTooLong": "Symbol must be 1–4 characters",
+    "symbolExists": "Already on the toolbar",
+    "remove": "Remove",
+    "saved": "Toolbar updated",
+    "tapToRemove": "Right-click or long-press a custom symbol to remove it"
   },
   "about": {
     "title": "About",
@@ -245,7 +280,9 @@
     "done": "Done",
     "yes": "Yes",
     "no": "No",
-    "search": "Search"
+    "search": "Search",
+    "refresh": "Refresh",
+    "add": "Add"
   },
   "phase3": {
     "autoClosePairs": "Auto-close brackets & quotes",
@@ -312,5 +349,16 @@
     "promptTitle": "Allow storage access?",
     "promptBody": "STKPad++ saves your edits directly to the original file. Grant storage access so the workspace folder in Download can be read and written directly. You can also skip this and pick files with the system document picker.",
     "later": "Later"
+  },
+  "shortcuts": {
+    "title": "Keyboard shortcuts",
+    "hint": "Speed up your work with these shortcuts.",
+    "file": "File",
+    "edit": "Edit",
+    "view": "View",
+    "navigation": "Navigation",
+    "openFile": "Open file",
+    "switchTab": "Next / previous tab",
+    "fullscreen": "Toggle full screen"
   }
 }

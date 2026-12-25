@@ -4,6 +4,48 @@ Bütün əhəmiyyətli dəyişikliklər bu faylda qeyd olunur. Format
 [Keep a Changelog](https://keepachangelog.com/) prinsipinə əsaslanır, versiya
 nömrəsi [Semantic Versioning](https://semver.org/) izləyir.
 
+## [1.1.0] — 2026-12-25
+
+Android üçün 1.1 buraxılışı — edge-to-edge düzen, brend yenilənməsi, custom
+toolbar simvolları və klaviatura təcrübəsi.
+
+### Added
+
+- **Custom toolbar simvolları**: istifadəçi öz simvolunu/Adını/kateqoriyasını
+  əlavə edə bilər (`ToolbarCustomSymbol`), `stkpad_custom_toolbar_symbols`
+  prefs-də saxlanılır, `DevToolbar`-da custom çip kimi görünür, uzun basma ilə
+  silinir, Settings customizer-də idarə olunur. 4 dildə yeni `toolbar.*`
+  açarları.
+- **Sistem klaviaturası qısayolları**: `CallbackShortcuts` ilə Ctrl+S,
+  Ctrl+Shift+S, Ctrl+N, Ctrl+O, Ctrl+W, Ctrl+Tab, Ctrl+F/H, Ctrl+P, Ctrl+Z/Y,
+  Ctrl+=/−/0, Ctrl+G, Ctrl+/ və F1 kömək dialoqu (`shortcuts.*` açarları).
+- **Sağ klik / uzun basma menyusu**: tablar üçün tab menyusu, fayl/qovluq və
+  son fayllar üçün kontekst menyusu (aç, adını dəyiş, sil, son fayllardan çıxar).
+- **Command palette**: yuxarı/aşağı oxlarla seçim, Enter ilə ilk nəticəni işə
+  salma.
+- **Enter ilə təsdiq**: ad dəyişmə, yeni qovluq/fayl, sətirə keç, axtar/dəyiş
+  və custom simvol dialoqlarında klaviatura Enter/Rədd et təsdiqi.
+- 4 dildə cəmi **322 açar** (`az/tr/en/ru`, tam parity) və 3 yeni platform
+  testi (`test/platform/v11_android_features_test.dart`).
+
+### Changed
+
+- **Edge-to-edge (Android)**: `WindowCompat.setDecorFitsSystemWindows(window,
+  false)`, şəffaf status/naviqasiya barları və `SystemUiMode.edgeToEdge`; bütün
+  ekranlar məzmunu `SafeArea` ilə sistem inset-lərindən kənarda saxlayır.
+- **Ölçü/overflow düzəlişləri**: Settings toolbar customizer scroll edilə bilən
+  panelə çevrildi, Settings/files/preview/diff/permissions ekranları `SafeArea`
+  ilə əhatə olundu.
+- **UI polish**: AppBar-da loqo plitəsi, geniş ekranlarda aktiv tab adı, tam
+  pill-şəkilli status bar (`_StatusPill`: Ln/Col, read-only, highlight,
+  diaqnostika, LF/encoding/dil) və `_KeyHint` widget-i.
+- **Brend**: tətbiq adı/launcher label-ı, lokalizasiyadaki `app.name`, kod
+  şablonları və qarşılama mətni **STKPad++** olaraq yeniləndi.
+- Versiya `1.0.0+1` → **`1.1.0+2`** (`pubspec.yaml`, `AppBrand.appVersion`,
+  `AppBrand.buildNumber`); `README.md`, `DISTRIBUTION.md`,
+  `THIRD_PARTY_NOTICES.md`, `PRIVACY.md`, `docs/LOCALIZATION_QA.md`,
+  `docs/ANALYSIS.md` yeniləndi (189 test, 322 açar).
+
 ## [1.0.0] — 2026-12-25
 
 İlk stabil açıq mənbə buraxılışı — GitHub Releases vasitəsilə APK olaraq

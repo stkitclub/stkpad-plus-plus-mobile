@@ -60,7 +60,7 @@ from pathlib import Path
 manifest = Path("android/app/src/main/AndroidManifest.xml")
 if manifest.exists():
     txt = manifest.read_text(encoding="utf-8")
-    txt = re.sub(r'android:label="[^"]*"', 'android:label="STKPad++ Mobile"', txt, count=1)
+    txt = re.sub(r'android:label="[^"]*"', 'android:label="STKPad++"', txt, count=1)
     if 'android:roundIcon=' not in txt:
         txt = txt.replace(
             'android:icon="@mipmap/ic_launcher"',

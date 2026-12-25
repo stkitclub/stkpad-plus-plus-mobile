@@ -217,6 +217,8 @@ class TabBarStrip extends StatelessWidget {
         content: TextField(
           controller: ctrl,
           autofocus: true,
+          textInputAction: TextInputAction.done,
+          onSubmitted: (value) => Navigator.pop(ctx, value),
         ),
         actions: [
           TextButton(
@@ -321,6 +323,10 @@ class TabBarStrip extends StatelessWidget {
                 return InkWell(
                   onTap: () => workspace.selectTab(index),
                   onLongPress: () => _showTabMenu(context, index),
+                  onSecondaryTap: () {
+                    workspace.selectTab(index);
+                    _showTabMenu(context, index);
+                  },
                   child: AnimatedContainer(
                     duration: const Duration(milliseconds: 220),
                     curve: Curves.easeOutCubic,

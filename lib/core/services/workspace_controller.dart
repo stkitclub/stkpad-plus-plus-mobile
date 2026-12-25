@@ -191,11 +191,11 @@ class WorkspaceController extends ChangeNotifier {
       id: _nextId(),
       title: 'welcome.py',
       language: CodeLanguage.python,
-      initialContent: '''# STKPad++ Mobile — IT Club (ADNSU nəzdində STK)
+      initialContent: '''# STKPad++ — IT Club (ADNSU nəzdində STK)
 # "Texnologiya hər kəs üçün!"
 
 def greet(club: str = "IT Club STK") -> str:
-    message = f"Welcome to STKPad++ Mobile ({club})!"
+    message = f"Welcome to STKPad++ ({club})!"
     print(message)
     return message
 
@@ -812,6 +812,18 @@ if __name__ == "__main__":
     } catch (_) {
       // Recent list is best-effort.
     }
+  }
+
+  /// Removes [path] from the recent files list without touching the file.
+  Future<void> removeRecent(String path) async {
+    if (!recentPaths.remove(path)) return;
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      await prefs.setStringList(_recentKey, recentPaths);
+    } catch (_) {
+      // Recent list is best-effort.
+    }
+    notifyListeners();
   }
 
   /// Debounced, serialized session persistence (default 450 ms after last edit).

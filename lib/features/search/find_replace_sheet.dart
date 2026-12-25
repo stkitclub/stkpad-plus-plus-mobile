@@ -316,7 +316,9 @@ class _FindReplaceSheetState extends State<FindReplaceSheet> {
             TextField(
               controller: _findCtrl,
               autofocus: true,
+              textInputAction: TextInputAction.next,
               onChanged: (_) => _scheduleSearch(),
+              onSubmitted: (_) => _runSearch(jumpFirst: true),
               decoration: InputDecoration(
                 labelText: l10n.tr('search.find'),
                 prefixIcon: const Icon(Icons.search_rounded),
@@ -327,6 +329,8 @@ class _FindReplaceSheetState extends State<FindReplaceSheet> {
             const SizedBox(height: 10),
             TextField(
               controller: _replaceCtrl,
+              textInputAction: TextInputAction.done,
+              onSubmitted: (_) => _replaceOne(),
               decoration: InputDecoration(
                 labelText: l10n.tr('search.replace'),
                 prefixIcon: const Icon(Icons.find_replace_rounded),

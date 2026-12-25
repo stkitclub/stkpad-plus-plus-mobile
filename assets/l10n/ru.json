@@ -1,6 +1,6 @@
 {
   "app": {
-    "name": "STKPad++ Mobile",
+    "name": "STKPad++",
     "shortName": "STKPad++",
     "owner": "IT Club — Колледж промышленности и технологий при АГУНП (STK)",
     "underOrg": "TGT STK",
@@ -87,7 +87,9 @@
     "trimWhitespace": "Удалить конечные пробелы",
     "uppercase": "ВЕРХНИЙ РЕГИСТР",
     "lowercase": "нижний регистр",
-    "showWhitespace": "Показывать пробельные символы"
+    "showWhitespace": "Показывать пробельные символы",
+    "fullscreen": "Во весь экран",
+    "exitFullscreen": "Выйти из полноэкранного режима"
   },
   "search": {
     "title": "Найти и заменить",
@@ -132,7 +134,10 @@
     "characters": "Символы",
     "words": "Слова",
     "lines": "Строки",
-    "selection": "Выделение"
+    "selection": "Выделение",
+    "fileActions": "Действия с файлом",
+    "open": "Открыть",
+    "removeRecent": "Убрать из списка"
   },
   "encodings": {
     "utf8": "UTF-8",
@@ -206,12 +211,42 @@
     "autosave": "Автосохранение",
     "restoreSession": "Восстанавливать прошлую сессию",
     "keyboardToolbar": "Панель разработчика над клавиатурой",
-    "hapticFeedback": "Тактильный отклик"
+    "hapticFeedback": "Тактильный отклик",
+    "windowsIntegration": "Интеграция с Windows",
+    "openWith": "Показывать в меню «Открыть с помощью»",
+    "openWithSubtitle": "Регистрирует STKPad++ для текстовых файлов и кода в профиле пользователя (права администратора не нужны).",
+    "openWithRegistered": "Отображается в меню Windows «Открыть с помощью»",
+    "openWithNotRegistered": "Ещё не зарегистрировано",
+    "openWithFailed": "Не удалось обновить сопоставления файлов Windows",
+    "openWithDone": "Интеграция файлов Windows обновлена"
   },
   "toolbar": {
     "customize": "Настроить панель",
     "reset": "Сбросить по умолчанию",
-    "label": "Панель разработчика"
+    "label": "Панель разработчика",
+    "addCustom": "Добавить свой символ",
+    "customSection": "Свои символы",
+    "builtInSection": "Встроенные символы",
+    "customSymbol": "Символ",
+    "customSymbolHint": "Например: => или ::",
+    "customName": "Название (подсказка)",
+    "customNameHint": "Необязательное краткое описание",
+    "customCategory": "Категория",
+    "categoryBrackets": "Скобки",
+    "categoryOperators": "Операторы",
+    "categoryPunctuation": "Пунктуация",
+    "categoryQuotes": "Кавычки",
+    "categoryOther": "Другое",
+    "insertMode": "Курсор после вставки",
+    "insertAtEnd": "После символа",
+    "insertInside": "Внутри пары",
+    "customAdded": "Свой символ добавлен",
+    "symbolRequired": "Введите символ",
+    "symbolTooLong": "Символ должен быть длиной 1–4 знака",
+    "symbolExists": "Уже есть на панели",
+    "remove": "Удалить",
+    "saved": "Панель обновлена",
+    "tapToRemove": "Чтобы удалить свой символ, щёлкните по нему правой кнопкой или удерживайте"
   },
   "about": {
     "title": "О приложении",
@@ -245,7 +280,9 @@
     "done": "Готово",
     "yes": "Да",
     "no": "Нет",
-    "search": "Поиск"
+    "search": "Поиск",
+    "refresh": "Обновить",
+    "add": "Добавить"
   },
   "phase3": {
     "autoClosePairs": "Автозакрытие скобок и кавычек",
@@ -312,5 +349,16 @@
     "promptTitle": "Разрешить доступ к хранилищу?",
     "promptBody": "STKPad++ сохраняет изменения прямо в исходный файл. Предоставьте доступ к хранилищу, чтобы напрямую работать с папкой в Download. Можно также пропустить это и открывать файлы через системный выборщик документов.",
     "later": "Позже"
+  },
+  "shortcuts": {
+    "title": "Горячие клавиши",
+    "hint": "Ускорьте работу с помощью этих сочетаний клавиш.",
+    "file": "Файл",
+    "edit": "Правка",
+    "view": "Вид",
+    "navigation": "Навигация",
+    "openFile": "Открыть файл",
+    "switchTab": "Следующая / предыдущая вкладка",
+    "fullscreen": "Полноэкранный режим"
   }
 }

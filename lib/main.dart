@@ -1,3 +1,4 @@
+import 'package:flutter/services.dart' show SystemChrome, SystemUiMode;
 import 'package:material_ui/material_ui.dart';
 import 'package:cupertino_ui/cupertino_ui.dart' show GlobalCupertinoLocalizations;
 import 'package:flutter_localizations/flutter_localizations.dart'
@@ -10,6 +11,9 @@ import 'features/splash/app_root.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
+  // v1.1: draw behind the transparent system bars on every Android version;
+  // each screen keeps its content clear of the insets with SafeArea.
+  await SystemChrome.setEnabledSystemUIMode(SystemUiMode.edgeToEdge);
   final settings = AppSettingsController();
   await settings.loadSaved();
 

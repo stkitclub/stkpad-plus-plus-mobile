@@ -5,7 +5,7 @@ The application is built with Flutter and uses the open-source packages listed
 below. Each package remains under its own license; this file records the
 attribution required by those licenses.
 
-Versions reflect `pubspec.lock` at release **1.0.0+1**. Before a release, rerun
+Versions reflect `pubspec.lock` at release **1.1.0+2**. Before a release, rerun
 `flutter pub deps --no-dev --style=compact` and update this file if any
 dependency version changes.
 

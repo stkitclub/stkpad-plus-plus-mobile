@@ -9,7 +9,7 @@ class CodeSnippets {
     switch (language) {
       case CodeLanguage.python:
         return '''#!/usr/bin/env python3
-# STKPad++ Mobile — IT Club STK
+# STKPad++ — IT Club STK
 
 def main() -> None:
     print("Texnologiya hər kəs üçün!")
@@ -56,7 +56,7 @@ body {
 }
 ''';
       case CodeLanguage.javascript:
-        return '''// STKPad++ Mobile — JavaScript template
+        return '''// STKPad++ — JavaScript template
 const club = "IT Club STK";
 
 function greet(name = club) {
@@ -66,7 +66,7 @@ function greet(name = club) {
 greet();
 ''';
       case CodeLanguage.typescript:
-        return '''// STKPad++ Mobile — TypeScript template
+        return '''// STKPad++ — TypeScript template
 interface ClubInfo {
   name: string;
   slogan: string;
@@ -121,7 +121,7 @@ declare(strict_types=1);
 echo "Hello from {\$club}!\\n";
 ''';
       case CodeLanguage.sql:
-        return '''-- STKPad++ Mobile — SQL template
+        return '''-- STKPad++ — SQL template
 CREATE TABLE IF NOT EXISTS members (
     id INTEGER PRIMARY KEY,
     full_name VARCHAR(120) NOT NULL,
@@ -134,7 +134,7 @@ ORDER BY id ASC;
 ''';
       case CodeLanguage.json:
         return '''{
-  "app": "STKPad++ Mobile",
+  "app": "STKPad++",
   "owner": "IT Club STK",
   "slogan": "Texnologiya hər kəs üçün!",
   "version": "${AppBrand.appVersion}"
@@ -148,7 +148,7 @@ ORDER BY id ASC;
 </project>
 ''';
       case CodeLanguage.markdown:
-        return '''# STKPad++ Mobile
+        return '''# STKPad++
 
 > **Texnologiya hər kəs üçün!**
 
@@ -158,7 +158,7 @@ ORDER BY id ASC;
 - Offline Markdown & HTML preview
 ''';
       case CodeLanguage.yaml:
-        return '''app: STKPad++ Mobile
+        return '''app: STKPad++
 owner: IT Club STK
 slogan: "Texnologiya hər kəs üçün!"
 themes:

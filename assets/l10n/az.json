@@ -1,6 +1,6 @@
 {
   "app": {
-    "name": "STKPad++ Mobile",
+    "name": "STKPad++",
     "shortName": "STKPad++",
     "owner": "IT Club — ADNSU nəzdində Sənaye və Texnologiya Kolleci",
     "underOrg": "TGT STK",
@@ -87,7 +87,9 @@
     "trimWhitespace": "Artıq boşluqları təmizlə",
     "uppercase": "Böyük hərflər",
     "lowercase": "Kiçik hərflər",
-    "showWhitespace": "Boşluq işarələrini göstər"
+    "showWhitespace": "Boşluq işarələrini göstər",
+    "fullscreen": "Tam ekran",
+    "exitFullscreen": "Tam ekrandan çıx"
   },
   "search": {
     "title": "Tap və Əvəz et",
@@ -132,7 +134,10 @@
     "characters": "Simvol",
     "words": "Söz",
     "lines": "Sətir",
-    "selection": "Seçim"
+    "selection": "Seçim",
+    "fileActions": "Fayl əməliyyatları",
+    "open": "Aç",
+    "removeRecent": "Siyahıdan çıxar"
   },
   "encodings": {
     "utf8": "UTF-8",
@@ -206,12 +211,42 @@
     "autosave": "Avtomatik saxlama",
     "restoreSession": "Son sessiyanı bərpa et",
     "keyboardToolbar": "Klaviatura üstü proqramçı paneli",
-    "hapticFeedback": "Titrəmə əks-əlaqəsi"
+    "hapticFeedback": "Titrəmə əks-əlaqəsi",
+    "windowsIntegration": "Windows inteqrasiyası",
+    "openWith": "'Birlikdə aç' menyusunda göstər",
+    "openWithSubtitle": "STKPad++-ı istifadəçi hesabınızda mətn və kod faylları üçün qeydiyyatdan keçirir (admin hüququ tələb olunmur).",
+    "openWithRegistered": "Windows-un 'Birlikdə aç' menyusunda göstərilir",
+    "openWithNotRegistered": "Hələ qeydiyyatdan keçirilməyib",
+    "openWithFailed": "Windows fayl assosiasiyaları yenilənə bilmədi",
+    "openWithDone": "Windows fayl inteqrasiyası yeniləndi"
   },
   "toolbar": {
     "customize": "Paneli fərdiləşdir",
     "reset": "İlkin vəziyyətə qaytar",
-    "label": "Proqramçı paneli"
+    "label": "Proqramçı paneli",
+    "addCustom": "Fərdi simvol əlavə et",
+    "customSection": "Fərdi simvollar",
+    "builtInSection": "Daxili simvollar",
+    "customSymbol": "Simvol",
+    "customSymbolHint": "Məsələn: => və ya ::",
+    "customName": "Ad (ipucu)",
+    "customNameHint": "İstəyə bağlı qısa təsvir",
+    "customCategory": "Kateqoriya",
+    "categoryBrackets": "Mötərizələr",
+    "categoryOperators": "Operatorlar",
+    "categoryPunctuation": "Durğu işarələri",
+    "categoryQuotes": "Dırnaqlar",
+    "categoryOther": "Digər",
+    "insertMode": "Yerləşdirmədən sonra kursor",
+    "insertAtEnd": "Simvoldan sonra",
+    "insertInside": "Cütün içində",
+    "customAdded": "Fərdi simvol əlavə edildi",
+    "symbolRequired": "Simvol daxil edin",
+    "symbolTooLong": "Simvol 1–4 simvoldan ibarət olmalıdır",
+    "symbolExists": "Artıq paneldədir",
+    "remove": "Sil",
+    "saved": "Panel yeniləndi",
+    "tapToRemove": "Fərdi simvolu silmək üçün ona sağ klik edin və ya uzun basın"
   },
   "about": {
     "title": "Haqqında",
@@ -245,7 +280,9 @@
     "done": "Hazırdır",
     "yes": "Bəli",
     "no": "Xeyr",
-    "search": "Axtar"
+    "search": "Axtar",
+    "refresh": "Yenilə",
+    "add": "Əlavə et"
   },
   "phase3": {
     "autoClosePairs": "Mötərizə və dırnaqları avtomatik bağla",
@@ -312,5 +349,16 @@
     "promptTitle": "Yaddaşa giriş icazəsi verilsin?",
     "promptBody": "STKPad++ dəyişiklikləri birbaşa orijinal fayla yazır. Download-dakı iş qovluğuna birbaşa giriş üçün yaddaş icazəsi verin. İstəməsəniz, faylları sistem sənəd seçicisi ilə də aça bilərsiniz.",
     "later": "Sonra"
+  },
+  "shortcuts": {
+    "title": "Klaviatura qısa yolları",
+    "hint": "Bu qısa yollarla işinizi sürətləndirin.",
+    "file": "Fayl",
+    "edit": "Redaktə",
+    "view": "Görünüş",
+    "navigation": "Naviqasiya",
+    "openFile": "Fayl aç",
+    "switchTab": "Növbəti / əvvəlki tab",
+    "fullscreen": "Tam ekranı aç/bağla"
   }
 }

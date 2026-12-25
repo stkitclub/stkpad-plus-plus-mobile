@@ -22,10 +22,11 @@ Layihə artıq `stkpad-src.zip` daxilində deyil: bütün mənbə kodu birbaşa 
 - **Developer tools**: Base64, URL encode/decode, SHA-256/SHA-1/MD5, hex color picker.
 - **Diff**: iki açıq tab arasında LCS əsaslı sətir-sətir diff.
 - **Temalar**: Dark, Light, AMOLED, Monokai, Dracula. Dizayn dili sakit, yüksək kontrastlı “drafting paper / carbon ink” istiqamətindədir: neytral qrafit səthlər, tək vurğu rəngi (cobalt + copper), 6–12 px künclər, nazik 1 px sərhədlər və monospace redaktor tokenləri. Bütün komponent rəngləri `ColorScheme` və `AppThemeTokens` (`ThemeExtension`) vasitəsilə gəlir; ekranlarda hardcoded hex rəng yoxdur.
-- **Lokalizasiya**: Azərbaycan, Türk, English, Русский (276 açar, tam parity).
+- **Lokalizasiya**: Azərbaycan, Türk, English, Русский (322 açar, tam parity).
 - **Animasiyalı təcrübə**: animasiyalı splash (loqo/ad/şüar/versiya + irəliləyiş), splash → redaktor keçidi, səhifə keçidləri (`PageTransitionsTheme`), tema dəyişikliyi animasiyası, tab və folding/edit keçidləri. `MediaQuery.disableAnimations` (hərəkəti azaltma) tam dəstəklənir. Hərəkət token-ları: `AppMotion`.
 - **Session restore**: açıq tablar və redaktə parametrləri `SharedPreferences`-də saxlanılır.
-- **Versiya**: `1.0.0+1` (splash, About və `pubspec.yaml`-da sinxron).
+- **Versiya**: `1.1.0+2` (splash, About və `pubspec.yaml`-da sinxron).
+- **1.1 yenilikləri**: edge-to-edge sistem barları + SafeArea, custom toolbar simvolları (əlavə/silmə, prefs-də saxlanma), sistem klaviatura qısayolları və F1 kömək dialoqu, command palette-də ox/Enter naviqasiyası, tab/fayl/son fayl üçün uzun basma menyusu, pill-şəkilli status bar, AppBar loqo plitəsi və `STKPad++` brend yenilənməsi.
 
 ## Texnologiyalar
 
@@ -47,7 +48,7 @@ Layihə artıq `stkpad-src.zip` daxilində deyil: bütün mənbə kodu birbaşa 
 ```bash
 flutter pub get
 flutter analyze --no-pub   # No issues found!
-flutter test --no-pub      # 185 test: unit + widget + release hüquqi yoxlamaları
+flutter test --no-pub      # 189 test: unit + widget + release hüquqi yoxlamaları
 ```
 
 Testlər `test/` qovluğundadır: `DevUtils`, `PathUtils`, `SearchReplacer`, `TextEncodingCodec`, formatter-lər (`JsonTools`, `MarkupFormatter`, `SqlFormatter`, `BracketDiagnostics`), sintaksis tokenizer/highlighter (`test/syntax/syntax_tokenizer_test.dart`), `EditorTab`, `line_diff`, `WorkspaceController`, `AppSettingsController`, SAF sənəd/icazə axını (`test/services/saf_document_test.dart`), lokalizasiya parity-si və tam tətbiq smoke widget testi. CI workflow-u (`build-apk.yml`) APK build-dən əvvəl `flutter analyze` və `flutter test` işlədir.
@@ -100,17 +101,17 @@ Nəticə: `build/app/outputs/flutter-apk/app-release.apk`.
 2. Android layihəsini generasiya edir və overlay/manifest dəyişikliklərini tətbiq edir;
 3. `flutter pub get` və `flutter build apk --release` işlədir;
 4. **`STKPad++-Mobile-Release-APK`** adlı artifact yaradır (30 gün saxlanılır).
-5. `v*` teqi (məs. `v1.0.0`) push olunanda həmçinin **GitHub Releases** səhifəsində `STKPad++-Mobile-release.apk` və `SHA256SUMS.txt` faylları ilə release yaradır.
+5. `v*` teqi (məs. `v1.1.0`) push olunanda həmçinin **GitHub Releases** səhifəsində `STKPad++-Mobile-release.apk` və `SHA256SUMS.txt` faylları ilə release yaradır.
 
 Artifact-ı **Actions → son run → Artifacts**, release-i isə **Releases** bölməsindən yükləmək olar. Mindən əvvəl:
 
 ```bash
-git tag -a v1.0.0 -m "STKPad++ Mobile 1.0.0"
+git tag -a v1.1.0 -m "STKPad++ 1.1.0 (Android)"
 git push origin main
-git push origin v1.0.0
+git push origin v1.1.0
 ```
 
-Push etdikdən ~5–10 dəqiqə sonra APK **Releases → STKPad++ Mobile 1.0.0 → Assets** bölməsində hazır olur. Ətraflı: [`DISTRIBUTION.md`](DISTRIBUTION.md).
+Push etdikdən ~5–10 dəqiqə sonra APK **Releases → STKPad++ 1.1.0 (Android) → Assets** bölməsində hazır olur. Ətraflı: [`DISTRIBUTION.md`](DISTRIBUTION.md).
 
 ## Layihə strukturu
 
@@ -156,7 +157,7 @@ Push etdikdən ~5–10 dəqiqə sonra APK **Releases → STKPad++ Mobile 1.0.0 �
 
 ## Lokalizasiya
 
-Bütün mətnlər `assets/l10n/{az,tr,en,ru}.json` fayllarındadır. Hazırda **276 açar** var və dörd dildə açar/placeholder parity tamdır. Terminologiya qərarları və QA qeydləri: [`docs/LOCALIZATION_QA.md`](docs/LOCALIZATION_QA.md).
+Bütün mətnlər `assets/l10n/{az,tr,en,ru}.json` fayllarındadır. Hazırda **322 açar** var və dörd dildə açar/placeholder parity tamdır. Terminologiya qərarları və QA qeydləri: [`docs/LOCALIZATION_QA.md`](docs/LOCALIZATION_QA.md).
 
 ## Keyfiyyət və məlum məhdudiyyətlər
 
@@ -171,7 +172,7 @@ Tam analiz, aşkar edilmiş problemlər və onların həlli [`docs/ANALYSIS.md`]
 - Command palette format əmrləri yalnız uyğun dil üçün göstərilir; regex replace capture group və zero-width match-ləri təhlükəsiz emal edir.
 - Bütün async UI əməliyyatlarında `mounted` yoxlaması və xəta mesajları var; HTML preview canlı yenilənir və JS konsol logları məhdudlaşdırılıb.
 - Orijinal fayl yerində redaktə: SAF `content://` URI-ləri persistable icazə ilə saxlanılır, `Save` orijinal fayla yazır (app data qovluğuna kopya yoxdur); icazə dialoqu və Settings ekranı əlavə olunub.
-- `flutter analyze`: 0 issue; `flutter test`: 185 test keçir (CI-da build-dən əvvəl işləyir).
+- `flutter analyze`: 0 issue; `flutter test`: 189 test keçir (CI-da build-dən əvvəl işləyir).
 
 Hələ də yalnız real cihazda yoxlanıla bilən sahələr:
 
@@ -203,7 +204,7 @@ Yayımdan əvvəl və açıq paylaşım üçün vacib sənədlər:
 - [`CONTRIBUTING.md`](CONTRIBUTING.md) və
   [`CODE_OF_CONDUCT.md`](CODE_OF_CONDUCT.md) — töhfə qaydaları və davranış
   kodeksi.
-- [`CHANGELOG.md`](CHANGELOG.md) — 1.0.0 buraxılış qeydləri.
+- [`CHANGELOG.md`](CHANGELOG.md) — 1.1.0 buraxılış qeydləri.
 - [`DISTRIBUTION.md`](DISTRIBUTION.md) — yayım modeli, APK build və release
   checklist-i.
 

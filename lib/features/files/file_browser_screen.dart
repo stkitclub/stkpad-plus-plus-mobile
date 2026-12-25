@@ -98,7 +98,12 @@ class _FileBrowserScreenState extends State<FileBrowserScreen> {
       context: context,
       builder: (ctx) => AlertDialog(
         title: Text(title),
-        content: TextField(controller: ctrl, autofocus: true),
+        content: TextField(
+          controller: ctrl,
+          autofocus: true,
+          textInputAction: TextInputAction.done,
+          onSubmitted: (value) => Navigator.pop(ctx, value.trim()),
+        ),
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(ctx),
@@ -227,6 +232,111 @@ class _FileBrowserScreenState extends State<FileBrowserScreen> {
     }
   }
 
+  Future<void> _openEntity(FileSystemEntity entity) async {
+    final l10n = AppLocalizations.of(context);
+    if (entity is Directory) {
+      _currentDir = entity;
+      await _reload();
+      return;
+    }
+    try {
+      final tab = await widget.workspace.openLocalFile(entity.path);
+      if (!mounted) return;
+      if (tab != null) {
+        Navigator.pop(context);
+      } else {
+        _showError(l10n.tr('files.notFound'));
+      }
+    } catch (e) {
+      _showError(e);
+    }
+  }
+
+  Future<void> _openRecent(String path) async {
+    final l10n = AppLocalizations.of(context);
+    try {
+      final tab = WorkspaceController.isDocumentUri(path)
+          ? await widget.workspace.openDocumentUri(path)
+          : await widget.workspace.openLocalFile(path);
+      if (!mounted) return;
+      if (tab != null) {
+        Navigator.pop(context);
+      } else {
+        _showError(l10n.tr('files.notFound'));
+      }
+    } catch (e) {
+      _showError(e);
+    }
+  }
+
+  /// Desktop right-click menu for files/folders in the explorer.
+  Future<void> _showEntityMenu(
+    BuildContext context,
+    Offset globalPosition,
+    FileSystemEntity entity,
+    bool isDir,
+  ) async {
+    final l10n = AppLocalizations.of(context);
+    final choice = await showMenu<String>(
+      context: context,
+      position: RelativeRect.fromRect(globalPosition & const Size(1, 1),
+          Offset.zero & MediaQuery.sizeOf(context)),
+      items: [
+        if (!isDir)
+          PopupMenuItem(
+            value: 'open',
+            child: Text(l10n.tr('files.open')),
+          ),
+        PopupMenuItem(
+          value: 'rename',
+          child: Text(l10n.tr('files.rename')),
+        ),
+        PopupMenuItem(
+          value: 'delete',
+          child: Text(l10n.tr('files.delete')),
+        ),
+      ],
+    );
+    if (!mounted || choice == null) return;
+    switch (choice) {
+      case 'open':
+        await _openEntity(entity);
+        break;
+      case 'rename':
+        await _renameEntity(entity);
+        break;
+      case 'delete':
+        await _deleteEntity(entity);
+        break;
+    }
+  }
+
+  Future<void> _showRecentMenu(
+    BuildContext context,
+    Offset globalPosition,
+    String path,
+  ) async {
+    final l10n = AppLocalizations.of(context);
+    final choice = await showMenu<String>(
+      context: context,
+      position: RelativeRect.fromRect(globalPosition & const Size(1, 1),
+          Offset.zero & MediaQuery.sizeOf(context)),
+      items: [
+        PopupMenuItem(value: 'open', child: Text(l10n.tr('files.open'))),
+        PopupMenuItem(
+          value: 'remove',
+          child: Text(l10n.tr('files.removeRecent')),
+        ),
+      ],
+    );
+    if (!mounted || choice == null) return;
+    if (choice == 'open') {
+      await _openRecent(path);
+    } else if (choice == 'remove') {
+      await widget.workspace.removeRecent(path);
+    }
+  }
+
   Future<void> _importSaf() async {
     try {
       final tab = await widget.workspace.importViaSaf();
@@ -267,7 +377,9 @@ class _FileBrowserScreenState extends State<FileBrowserScreen> {
           ),
         ],
       ),
-      body: Column(
+      body: SafeArea(
+        top: false,
+        child: Column(
         children: [
           Padding(
             padding: const EdgeInsets.fromLTRB(12, 8, 12, 6),
@@ -332,7 +444,7 @@ class _FileBrowserScreenState extends State<FileBrowserScreen> {
                               final lang = isDir
                                   ? null
                                   : CodeLanguageX.detectFromFileName(name);
-                              return ListTile(
+                              final tile = ListTile(
                                 leading: Icon(
                                   isDir
                                       ? Icons.folder_rounded
@@ -348,26 +460,9 @@ class _FileBrowserScreenState extends State<FileBrowserScreen> {
                                         l10n.tr(lang!.l10nKey),
                                         style: theme.textTheme.bodySmall,
                                       ),
-                                onTap: () async {
-                                  if (isDir) {
-                                    _currentDir = entity;
-                                    await _reload();
-                                  } else {
-                                    try {
-                                      final tab = await widget.workspace
-                                          .openLocalFile(entity.path);
-                                      if (!context.mounted) return;
-                                      if (tab != null) {
-                                        Navigator.pop(context);
-                                      } else {
-                                        _showError(l10n.tr('files.notFound'));
-                                      }
-                                    } catch (e) {
-                                      _showError(e);
-                                    }
-                                  }
-                                },
+                                onTap: () => _openEntity(entity),
                                 trailing: PopupMenuButton<String>(
+                                  tooltip: l10n.tr('files.fileActions'),
                                   onSelected: (val) {
                                     if (val == 'rename') _renameEntity(entity);
                                     if (val == 'delete') _deleteEntity(entity);
@@ -384,6 +479,15 @@ class _FileBrowserScreenState extends State<FileBrowserScreen> {
                                   ],
                                 ),
                               );
+                              return GestureDetector(
+                                onLongPressStart: (details) => _showEntityMenu(
+                                  context,
+                                  details.globalPosition,
+                                  entity,
+                                  isDir,
+                                ),
+                                child: tile,
+                              );
                             }),
                           if (widget.workspace.recentPaths.isNotEmpty) ...[
                             const Divider(),
@@ -398,33 +502,23 @@ class _FileBrowserScreenState extends State<FileBrowserScreen> {
                               final name = WorkspaceController.isDocumentUri(p)
                                   ? WorkspaceController.documentDisplayName(p)
                                   : p.split(Platform.pathSeparator).last;
-                              return ListTile(
-                                leading: const Icon(Icons.history_rounded, size: 20),
-                                title: Text(name, overflow: TextOverflow.ellipsis),
-                                subtitle: Text(
-                                  p,
-                                  maxLines: 1,
-                                  overflow: TextOverflow.ellipsis,
-                                  style: theme.textTheme.bodySmall,
+                              return GestureDetector(
+                                onLongPressStart: (details) =>
+                                    _showRecentMenu(
+                                        context, details.globalPosition, p),
+                                child: ListTile(
+                                  leading: const Icon(Icons.history_rounded,
+                                      size: 20),
+                                  title: Text(name,
+                                      overflow: TextOverflow.ellipsis),
+                                  subtitle: Text(
+                                    p,
+                                    maxLines: 1,
+                                    overflow: TextOverflow.ellipsis,
+                                    style: theme.textTheme.bodySmall,
+                                  ),
+                                  onTap: () => _openRecent(p),
                                 ),
-                                onTap: () async {
-                                  try {
-                                    final tab = WorkspaceController
-                                            .isDocumentUri(p)
-                                        ? await widget.workspace
-                                            .openDocumentUri(p)
-                                        : await widget.workspace
-                                            .openLocalFile(p);
-                                    if (!context.mounted) return;
-                                    if (tab != null) {
-                                      Navigator.pop(context);
-                                    } else {
-                                      _showError(l10n.tr('files.notFound'));
-                                    }
-                                  } catch (e) {
-                                    _showError(e);
-                                  }
-                                },
                               );
                             }),
                           ],
@@ -432,6 +526,7 @@ class _FileBrowserScreenState extends State<FileBrowserScreen> {
                       ),
           ),
         ],
+      ),
       ),
     );
   }

@@ -1,3 +1,4 @@
+import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 import '../../core/constants/app_brand.dart';
@@ -6,6 +7,7 @@ import '../../core/formatters/code_formatters.dart';
 import '../../core/l10n/app_localizations.dart';
 import '../../core/l10n/app_settings_controller.dart';
 import '../../core/models/editor_tab.dart';
+import '../../core/models/toolbar_custom_symbol.dart';
 import '../../core/services/workspace_controller.dart';
 import '../../core/snippets/code_snippets.dart';
 import '../../core/syntax/language_spec.dart';
@@ -19,10 +21,11 @@ import '../permissions/storage_permissions_screen.dart';
 import '../preview/preview_screen.dart';
 import '../search/find_replace_sheet.dart';
 import '../settings/settings_screen.dart';
+import 'widgets/custom_symbol_dialog.dart';
 import 'widgets/dev_toolbar.dart';
 import 'widgets/tab_bar_strip.dart';
 
-/// Main STKPad++ Mobile Phase 3 multi-tab IDE screen.
+/// Main STKPad++ Phase 3 multi-tab IDE screen.
 /// Includes inline code folding, smart auto-indent, auto-close pairs, pinch-to-zoom,
 /// active search highlights, line-ending converter, customizable dev toolbar, and snippets.
 class EditorScreen extends StatefulWidget {
@@ -243,6 +246,352 @@ class _EditorScreenState extends State<EditorScreen> with WidgetsBindingObserver
         backgroundColor: isError ? Theme.of(context).colorScheme.error : null,
         duration: const Duration(milliseconds: 1600),
       ),
+    );
+  }
+
+  // ---------------------------------------------------------------------------
+  // v1.1: custom symbols, keyboard shortcuts & hardware-keyboard actions
+  // ---------------------------------------------------------------------------
+
+  /// Inserts a custom toolbar symbol at the caret. When the symbol is a pair
+  /// configured with [ToolbarCustomSymbol.cursorInside], the caret lands in
+  /// its middle so the user can type the inner part right away.
+  void _insertCustomSymbol(EditorTab tab, WorkspaceController ws,
+      ToolbarCustomSymbol symbol) {
+    if (tab.isReadOnly) return;
+    final sel = tab.controller.selection;
+    final start =
+        sel.isValid ? sel.start.clamp(0, tab.content.length) : tab.content.length;
+    final end = sel.isValid ? sel.end.clamp(start, tab.content.length) : start;
+    final text = tab.content.replaceRange(start, end, symbol.symbol);
+    final cursor = symbol.cursorInside
+        ? start + (symbol.symbol.length ~/ 2)
+        : start + symbol.symbol.length;
+    tab.replaceText(text, cursorOffset: cursor);
+    _afterMutation(tab, ws);
+    _editorFocus.requestFocus();
+  }
+
+  Future<void> _addCustomSymbol(
+    AppSettingsController settings,
+    WorkspaceController ws,
+  ) async {
+    final entry = await showAddCustomSymbolDialog(context, settings: settings);
+    if (entry == null) return;
+    final added = await settings.addCustomToolbarSymbol(entry);
+    if (!mounted) return;
+    final l10n = AppLocalizations.of(context);
+    if (added) {
+      _showSnack(l10n.tr('toolbar.customAdded'));
+    } else {
+      _showSnack(l10n.tr('toolbar.symbolExists'), isError: true);
+    }
+  }
+
+  Future<void> _removeCustomSymbol(
+    AppSettingsController settings,
+    ToolbarCustomSymbol symbol,
+  ) async {
+    await settings.removeCustomToolbarSymbol(symbol.symbol);
+    if (mounted) _showSnack(AppLocalizations.of(context).tr('toolbar.saved'));
+  }
+
+  Future<void> _saveActiveTab(EditorTab tab, WorkspaceController ws) async {
+    final l10n = AppLocalizations.of(context);
+    try {
+      final saved = await ws.saveTab(tab);
+      if (!mounted) return;
+      if (saved) {
+        _showSnack(l10n.tr('common.success'));
+      } else if (tab.isReadOnly) {
+        _showSnack(l10n.tr('editor.readOnly'), isError: true);
+      }
+    } catch (e) {
+      _showSnack('${l10n.tr('common.error')}: $e', isError: true);
+    }
+  }
+
+  Future<void> _saveAsActiveTab(EditorTab tab, WorkspaceController ws) async {
+    try {
+      final saved = await ws.exportViaSaf(tab);
+      if (!mounted) return;
+      if (saved) _showSnack(AppLocalizations.of(context).tr('common.success'));
+    } catch (e) {
+      if (mounted) {
+        _showSnack('${AppLocalizations.of(context).tr('common.error')}: $e',
+            isError: true);
+      }
+    }
+  }
+
+  Future<void> _saveAllTabs(WorkspaceController ws) async {
+    try {
+      await ws.saveAllTabs();
+      if (mounted) _showSnack(AppLocalizations.of(context).tr('common.success'));
+    } catch (e) {
+      if (mounted) {
+        _showSnack('${AppLocalizations.of(context).tr('common.error')}: $e',
+            isError: true);
+      }
+    }
+  }
+
+  Future<void> _openFileFromShortcut(WorkspaceController ws) async {
+    try {
+      final imported = await ws.importViaSaf();
+      if (imported != null && mounted) {
+        _lastObservedText = imported.content;
+        ws.notifyTabUpdated();
+      }
+    } catch (e) {
+      if (mounted) {
+        _showSnack('${AppLocalizations.of(context).tr('common.error')}: $e',
+            isError: true);
+      }
+    }
+  }
+
+  void _switchTabBy(WorkspaceController ws, int delta) {
+    if (ws.tabs.length < 2) return;
+    final next = (ws.activeIndex + delta) % ws.tabs.length;
+    ws.selectTab(next < 0 ? next + ws.tabs.length : next);
+  }
+
+  Future<void> _closeActiveTab(EditorTab tab, WorkspaceController ws) async {
+    final index = ws.tabs.indexOf(tab);
+    if (index < 0) return;
+    if (!tab.isDirty) {
+      ws.closeTab(index);
+      return;
+    }
+    final l10n = AppLocalizations.of(context);
+    final choice = await showDialog<String>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: Text(tab.title),
+        content: Text(l10n.tr('files.unsavedPrompt')),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(ctx, 'cancel'),
+            child: Text(l10n.tr('common.cancel')),
+          ),
+          TextButton(
+            onPressed: () => Navigator.pop(ctx, 'discard'),
+            child: Text(l10n.tr('common.discard')),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.pop(ctx, 'save'),
+            child: Text(l10n.tr('common.save')),
+          ),
+        ],
+      ),
+    );
+    if (!mounted || choice == null) return;
+    if (choice == 'save') {
+      try {
+        final saved = await ws.saveTab(tab);
+        if (!saved) return;
+      } catch (e) {
+        if (mounted) {
+          _showSnack('${l10n.tr('common.error')}: $e', isError: true);
+        }
+        return;
+      }
+    }
+    final currentIndex = ws.tabs.indexOf(tab);
+    if (currentIndex >= 0) ws.closeTab(currentIndex);
+  }
+
+  void _toggleCommentAction(
+    EditorTab tab,
+    WorkspaceController ws,
+    AppSettingsController settings,
+  ) {
+    if (tab.isReadOnly) return;
+    tab.toggleComment(settings.tabSize, settings.useSpaces);
+    _afterMutation(tab, ws);
+  }
+
+  void _undoAction(EditorTab tab, WorkspaceController ws) {
+    if (tab.isReadOnly) return;
+    tab.undo();
+    _afterMutation(tab, ws);
+  }
+
+  void _redoAction(EditorTab tab, WorkspaceController ws) {
+    if (tab.isReadOnly) return;
+    tab.redo();
+    _afterMutation(tab, ws);
+  }
+
+  Map<ShortcutActivator, VoidCallback> _shortcutBindings(
+    EditorTab tab,
+    WorkspaceController ws,
+    AppSettingsController settings,
+  ) {
+    SingleActivator key(
+      LogicalKeyboardKey key, {
+      bool control = true,
+      bool shift = false,
+      bool alt = false,
+    }) =>
+        SingleActivator(key, control: control, shift: shift, alt: alt);
+
+    return <ShortcutActivator, VoidCallback>{
+      key(LogicalKeyboardKey.keyS): () => _saveActiveTab(tab, ws),
+      key(LogicalKeyboardKey.keyS, shift: true): () =>
+          _saveAsActiveTab(tab, ws),
+      key(LogicalKeyboardKey.keyS, alt: true): () => _saveAllTabs(ws),
+      key(LogicalKeyboardKey.keyN): () => ws.newTab(),
+      key(LogicalKeyboardKey.keyN, shift: true): () => _showNewTabPicker(ws),
+      key(LogicalKeyboardKey.keyO): () => _openFileFromShortcut(ws),
+      key(LogicalKeyboardKey.keyW): () => _closeActiveTab(tab, ws),
+      key(LogicalKeyboardKey.tab): () => _switchTabBy(ws, 1),
+      key(LogicalKeyboardKey.tab, shift: true): () => _switchTabBy(ws, -1),
+      key(LogicalKeyboardKey.keyF): () => _openFindReplace(ws),
+      key(LogicalKeyboardKey.keyH): () => _openFindReplace(ws),
+      key(LogicalKeyboardKey.keyP): () =>
+          _openCommandPalette(tab, ws, settings),
+      key(LogicalKeyboardKey.keyP, shift: true): () =>
+          _openCommandPalette(tab, ws, settings),
+      key(LogicalKeyboardKey.keyZ): () => _undoAction(tab, ws),
+      key(LogicalKeyboardKey.keyY): () => _redoAction(tab, ws),
+      key(LogicalKeyboardKey.keyZ, shift: true): () => _redoAction(tab, ws),
+      key(LogicalKeyboardKey.equal): () =>
+          settings.setFontSize(settings.fontSize + 2),
+      key(LogicalKeyboardKey.equal, shift: true): () =>
+          settings.setFontSize(settings.fontSize + 2),
+      key(LogicalKeyboardKey.add): () =>
+          settings.setFontSize(settings.fontSize + 2),
+      key(LogicalKeyboardKey.numpadAdd): () =>
+          settings.setFontSize(settings.fontSize + 2),
+      key(LogicalKeyboardKey.minus): () =>
+          settings.setFontSize(settings.fontSize - 2),
+      key(LogicalKeyboardKey.numpadSubtract): () =>
+          settings.setFontSize(settings.fontSize - 2),
+      key(LogicalKeyboardKey.digit0): () => settings.setFontSize(14),
+      key(LogicalKeyboardKey.keyZ, alt: true, control: false): () =>
+          settings.toggleWordWrap(),
+      key(LogicalKeyboardKey.keyG): () => _showGotoLine(tab),
+      key(LogicalKeyboardKey.slash): () =>
+          _toggleCommentAction(tab, ws, settings),
+      const SingleActivator(LogicalKeyboardKey.f1): _showShortcutsHelp,
+    };
+  }
+
+  Future<void> _showShortcutsHelp() async {
+    final l10n = AppLocalizations.of(context);
+    final groups = <(String, List<(String, String)>)>[
+      (
+        l10n.tr('shortcuts.file'),
+        [
+          ('Ctrl + S', l10n.tr('files.save')),
+          ('Ctrl + Shift + S', l10n.tr('files.saveAs')),
+          ('Ctrl + Alt + S', l10n.tr('files.saveAll')),
+          ('Ctrl + N', l10n.tr('tabs.newTab')),
+          ('Ctrl + Shift + N', l10n.tr('phase3.newFromTemplate')),
+          ('Ctrl + O', l10n.tr('shortcuts.openFile')),
+          ('Ctrl + W', l10n.tr('tabs.close')),
+        ]
+      ),
+      (
+        l10n.tr('shortcuts.edit'),
+        [
+          ('Ctrl + Z', l10n.tr('editor.undo')),
+          ('Ctrl + Y', l10n.tr('editor.redo')),
+          ('Ctrl + F', l10n.tr('search.title')),
+          ('Ctrl + H', l10n.tr('search.title')),
+          ('Ctrl + /', l10n.tr('editor.toggleComment')),
+          ('Ctrl + G', l10n.tr('editor.gotoLine')),
+          ('Ctrl + P', l10n.tr('phase4.commandPalette')),
+          ('Ctrl + Shift + P', l10n.tr('phase4.commandPalette')),
+        ]
+      ),
+      (
+        l10n.tr('shortcuts.view'),
+        [
+          ('Ctrl + +', l10n.tr('editor.zoomIn')),
+          ('Ctrl + -', l10n.tr('editor.zoomOut')),
+          ('Ctrl + 0', l10n.tr('editor.resetZoom')),
+          ('Alt + Z', l10n.tr('editor.wordWrap')),
+        ]
+      ),
+      (
+        l10n.tr('shortcuts.navigation'),
+        [
+          ('Ctrl + Tab', l10n.tr('shortcuts.switchTab')),
+          ('Ctrl + Shift + Tab', l10n.tr('shortcuts.switchTab')),
+          ('F1', l10n.tr('shortcuts.title')),
+        ]
+      ),
+    ];
+
+    await showDialog<void>(
+      context: context,
+      builder: (ctx) {
+        final theme = Theme.of(ctx);
+        final scheme = theme.colorScheme;
+        return AlertDialog(
+          title: Row(
+            children: [
+              Icon(Icons.keyboard_alt_outlined, color: scheme.primary, size: 22),
+              const SizedBox(width: 8),
+              Expanded(child: Text(l10n.tr('shortcuts.title'))),
+            ],
+          ),
+          content: SizedBox(
+            width: 480,
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Text(
+                  l10n.tr('shortcuts.hint'),
+                  style: theme.textTheme.bodySmall,
+                ),
+                const SizedBox(height: 10),
+                Flexible(
+                  child: ListView(
+                    shrinkWrap: true,
+                    children: [
+                      for (final (heading, rows) in groups) ...[
+                        Padding(
+                          padding: const EdgeInsets.only(top: 8, bottom: 4),
+                          child: Text(
+                            heading.toUpperCase(),
+                            style: theme.textTheme.labelSmall
+                                ?.copyWith(color: scheme.primary),
+                          ),
+                        ),
+                        for (final (keys, label) in rows)
+                          Padding(
+                            padding: const EdgeInsets.symmetric(vertical: 3),
+                            child: Row(
+                              children: [
+                                Expanded(
+                                  child: Text(label,
+                                      style: theme.textTheme.bodyMedium),
+                                ),
+                                const SizedBox(width: 12),
+                                _KeyHint(label: keys),
+                              ],
+                            ),
+                          ),
+                      ],
+                    ],
+                  ),
+                ),
+              ],
+            ),
+          ),
+          actions: [
+            FilledButton(
+              onPressed: () => Navigator.pop(ctx),
+              child: Text(l10n.tr('common.close')),
+            ),
+          ],
+        );
+      },
     );
   }
 
@@ -491,6 +840,12 @@ class _EditorScreenState extends State<EditorScreen> with WidgetsBindingObserver
         title: l10n.tr('languages.selector'),
         keywords: 'language syntax highlight',
         onRun: () => _showLanguagePicker(tab, ws),
+      ),
+      PaletteCommand(
+        icon: Icons.keyboard_alt_outlined,
+        title: l10n.tr('shortcuts.title'),
+        keywords: 'keyboard shortcuts hotkeys keys f1',
+        onRun: _showShortcutsHelp,
       ),
       PaletteCommand(
         icon: Icons.settings_outlined,
@@ -881,6 +1236,8 @@ class _EditorScreenState extends State<EditorScreen> with WidgetsBindingObserver
           controller: ctrl,
           autofocus: true,
           keyboardType: TextInputType.number,
+          textInputAction: TextInputAction.done,
+          onSubmitted: (value) => Navigator.pop(ctx, value),
         ),
         actions: [
           TextButton(
@@ -1094,19 +1451,51 @@ class _EditorScreenState extends State<EditorScreen> with WidgetsBindingObserver
     final curCol =
         (lastNl == -1 ? beforeCursor.length : beforeCursor.length - lastNl - 1) + 1;
 
-    return Scaffold(
+    final wideLayout = MediaQuery.sizeOf(context).width >= 640;
+
+    return CallbackShortcuts(
+      bindings: _shortcutBindings(tab, ws, settings),
+      child: Focus(
+        autofocus: true,
+        child: Scaffold(
       appBar: AppBar(
         titleSpacing: 10,
         title: Row(
           children: [
-            ClipRRect(
-              borderRadius: BorderRadius.circular(AppRadii.sm),
-              child: Image.asset(AppBrand.appIcon, width: 26, height: 26, fit: BoxFit.cover),
+            Container(
+              padding: const EdgeInsets.all(2),
+              decoration: BoxDecoration(
+                color: AppThemeTokens.of(context).logoPlate,
+                borderRadius: BorderRadius.circular(AppRadii.sm + 2),
+                border: Border.all(color: theme.colorScheme.outlineVariant),
+              ),
+              child: ClipRRect(
+                borderRadius: BorderRadius.circular(AppRadii.sm - 1),
+                child: Image.asset(AppBrand.appIcon, width: 24, height: 24, fit: BoxFit.cover),
+              ),
             ),
-            const SizedBox(width: 8),
-            Expanded(
-              child: Text(l10n.tr('app.shortName'), overflow: TextOverflow.ellipsis),
+            const SizedBox(width: 9),
+            Text(
+              l10n.tr('app.shortName'),
+              style: theme.textTheme.titleLarge?.copyWith(fontSize: 16.5),
             ),
+            if (wideLayout) ...[
+              const SizedBox(width: 10),
+              Container(width: 1, height: 16, color: theme.colorScheme.outlineVariant),
+              const SizedBox(width: 10),
+              Expanded(
+                child: Text(
+                  '${tab.isDirty ? '● ' : ''}${tab.title}',
+                  overflow: TextOverflow.ellipsis,
+                  style: theme.textTheme.bodySmall?.copyWith(
+                    color: tab.isDirty
+                        ? theme.colorScheme.secondary
+                        : theme.colorScheme.onSurfaceVariant,
+                    fontWeight: FontWeight.w600,
+                  ),
+                ),
+              ),
+            ],
           ],
         ),
         actions: [
@@ -1133,23 +1522,14 @@ class _EditorScreenState extends State<EditorScreen> with WidgetsBindingObserver
               tab.isDirty ? Icons.save_rounded : Icons.save_outlined,
               color: tab.isDirty ? theme.colorScheme.secondary : null,
             ),
-            onPressed: () async {
-              try {
-                final saved = await ws.saveTab(tab);
-                if (!context.mounted) return;
-                if (saved) {
-                  _showSnack(l10n.tr('common.success'));
-                } else if (tab.isReadOnly) {
-                  _showSnack(l10n.tr('editor.readOnly'), isError: true);
-                }
-              } catch (e) {
-                _showSnack('${l10n.tr('common.error')}: $e', isError: true);
-              }
-            },
+            onPressed: () => _saveActiveTab(tab, ws),
           ),
           PopupMenuButton<String>(
             onSelected: (value) async {
               switch (value) {
+                case 'shortcuts':
+                  await _showShortcutsHelp();
+                  break;
                 case 'saveAll':
                   try {
                     await ws.saveAllTabs();
@@ -1316,13 +1696,19 @@ class _EditorScreenState extends State<EditorScreen> with WidgetsBindingObserver
               PopupMenuItem(value: 'lineEnding', child: Text(l10n.tr('phase3.lineEndingConvert'))),
               PopupMenuItem(value: 'language', child: Text(l10n.tr('languages.selector'))),
               const PopupMenuDivider(),
+              PopupMenuItem(
+                value: 'shortcuts',
+                child: Text(l10n.tr('shortcuts.title')),
+              ),
               PopupMenuItem(value: 'settings', child: Text(l10n.tr('nav.settings'))),
               PopupMenuItem(value: 'about', child: Text(l10n.tr('nav.about'))),
             ],
           ),
         ],
       ),
-      body: Column(
+      body: SafeArea(
+        top: false,
+        child: Column(
         children: [
           TabBarStrip(
             workspace: ws,
@@ -1425,10 +1811,14 @@ class _EditorScreenState extends State<EditorScreen> with WidgetsBindingObserver
           if (settings.showKeyboardToolbar)
             DevToolbar(
               symbols: settings.toolbarSymbols,
+              customSymbols: settings.customSymbols,
               onInsert: (s) {
                 tab.insertSnippet(s);
                 _afterMutation(tab, ws);
               },
+              onInsertCustom: (sym) => _insertCustomSymbol(tab, ws, sym),
+              onAddCustom: () => _addCustomSymbol(settings, ws),
+              onRemoveCustom: (sym) => _removeCustomSymbol(settings, sym),
               onTab: () {
                 tab.insertSnippet(settings.useSpaces ? ' ' * settings.tabSize : '\t');
                 _afterMutation(tab, ws);
@@ -1478,6 +1868,9 @@ class _EditorScreenState extends State<EditorScreen> with WidgetsBindingObserver
             onTapStats: () => _showFileStats(tab),
           ),
         ],
+      ),
+      ),
+        ),
       ),
     );
   }
@@ -1571,114 +1964,209 @@ class _StatusBar extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
+    final scheme = theme.colorScheme;
     final l10n = AppLocalizations.of(context);
-    final border = theme.dividerTheme.color ?? theme.colorScheme.outlineVariant;
+    final tokens = AppThemeTokens.of(context);
+    final border = theme.dividerTheme.color ?? scheme.outlineVariant;
 
     return Container(
-      height: 30,
-      padding: const EdgeInsets.symmetric(horizontal: 12),
+      height: 36,
+      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 5),
       decoration: BoxDecoration(
-        color: theme.colorScheme.surface,
+        color: scheme.surface,
         border: Border(top: BorderSide(color: border, width: 1)),
       ),
       child: Row(
         children: [
           Expanded(
-            child: Row(
-              children: [
-                InkWell(
-                  onTap: onTapStats,
-                  child: Text(
-                    'Ln $line, Col $column',
-                    overflow: TextOverflow.ellipsis,
-                    style: theme.textTheme.bodySmall?.copyWith(
-                      fontFamily: 'monospace',
-                      fontSize: 11,
+            flex: 3,
+            child: SingleChildScrollView(
+              scrollDirection: Axis.horizontal,
+              child: Row(
+                children: [
+                  _StatusPill(
+                    icon: Icons.my_location_rounded,
+                    label: 'Ln $line, Col $column',
+                    tooltip: l10n.tr('files.fileStats'),
+                    onTap: onTapStats,
+                  ),
+                  if (tab.isReadOnly) ...[
+                    const SizedBox(width: 6),
+                    _StatusPill(
+                      icon: Icons.lock_outline_rounded,
+                      label: l10n.tr('editor.readOnly'),
+                      foreground: scheme.onSecondaryContainer,
+                      background: scheme.secondaryContainer,
+                      borderColor: scheme.secondary.withValues(alpha: 0.45),
                     ),
-                  ),
-                ),
-                if (tab.isReadOnly) ...[
-                  const SizedBox(width: 8),
-                  Flexible(
-                    child: Text(
-                      l10n.tr('editor.readOnly'),
-                      overflow: TextOverflow.ellipsis,
-                      style: TextStyle(
-                        fontSize: 10.5,
-                        fontWeight: FontWeight.w700,
-                        color: theme.colorScheme.secondary,
-                      ),
+                  ],
+                  if (hasHighlights) ...[
+                    const SizedBox(width: 6),
+                    _StatusPill(
+                      icon: Icons.highlight_off_rounded,
+                      label: l10n.tr('phase3.clearHighlights'),
+                      tooltip: l10n.tr('phase3.clearHighlights'),
+                      onTap: onClearHighlights,
                     ),
-                  ),
-                ],
-                if (hasHighlights) ...[
-                  const SizedBox(width: 8),
-                  InkWell(
-                    onTap: onClearHighlights,
-                    child: const Icon(Icons.highlight_off_rounded, size: 15),
-                  ),
-                ],
-                if (diagnostic != null) ...[
-                  const SizedBox(width: 8),
-                  InkWell(
-                    onTap: onTapDiagnostic,
-                    child: Row(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        Icon(
-                          Icons.warning_amber_rounded,
-                          size: 14,
-                          color: theme.colorScheme.error,
-                        ),
-                        const SizedBox(width: 2),
-                        Text(
-                          'L${diagnostic!.line}',
-                          style: TextStyle(
-                            fontSize: 10.5,
-                            fontWeight: FontWeight.w700,
-                            color: theme.colorScheme.error,
-                          ),
-                        ),
-                      ],
+                  ],
+                  if (diagnostic != null) ...[
+                    const SizedBox(width: 6),
+                    _StatusPill(
+                      icon: Icons.warning_amber_rounded,
+                      label: 'L${diagnostic!.line}',
+                      foreground: scheme.onErrorContainer,
+                      background: scheme.errorContainer,
+                      borderColor: scheme.error.withValues(alpha: 0.45),
+                      onTap: onTapDiagnostic,
                     ),
-                  ),
+                  ],
                 ],
-              ],
-            ),
-          ),
-          const SizedBox(width: 8),
-          InkWell(
-            onTap: onTapLineEnding,
-            child: Text(
-              tab.lineEnding,
-              style: theme.textTheme.bodySmall?.copyWith(fontSize: 11),
-            ),
-          ),
-          const SizedBox(width: 10),
-          InkWell(
-            onTap: onTapEncoding,
-            child: Text(
-              tab.encoding.shortLabel,
-              style: theme.textTheme.bodySmall?.copyWith(
-                fontSize: 11,
-                fontWeight: FontWeight.w600,
               ),
             ),
           ),
-          const SizedBox(width: 10),
-          InkWell(
-            onTap: onTapLanguage,
-            child: Text(
-              tab.language.badge,
-              style: TextStyle(
-                fontSize: 11,
-                fontWeight: FontWeight.w700,
-                color: theme.colorScheme.primary,
+          const SizedBox(width: 8),
+          Flexible(
+            flex: 2,
+            child: SingleChildScrollView(
+              scrollDirection: Axis.horizontal,
+              reverse: true,
+              child: Row(
+                children: [
+                  _StatusPill(
+                    icon: Icons.keyboard_return_rounded,
+                    label: tab.lineEnding,
+                    tooltip: l10n.tr('files.lineEnding'),
+                    onTap: onTapLineEnding,
+                  ),
+                  const SizedBox(width: 6),
+                  _StatusPill(
+                    icon: Icons.text_fields_rounded,
+                    label: tab.encoding.shortLabel,
+                    tooltip: l10n.tr('files.encoding'),
+                    onTap: onTapEncoding,
+                  ),
+                  const SizedBox(width: 6),
+                  _StatusPill(
+                    label: tab.language.badge,
+                    tooltip: l10n.tr('languages.selector'),
+                    foreground: tokens.badgeForeground,
+                    background: tokens.badgeBackground,
+                    borderColor: scheme.primary.withValues(alpha: 0.45),
+                    onTap: onTapLanguage,
+                  ),
+                ],
               ),
             ),
           ),
         ],
       ),
+    );
+  }
+}
+
+class _StatusPill extends StatelessWidget {
+  const _StatusPill({
+    required this.label,
+    this.icon,
+    this.tooltip,
+    this.onTap,
+    this.foreground,
+    this.background,
+    this.borderColor,
+  });
+
+  final String label;
+  final IconData? icon;
+  final String? tooltip;
+  final VoidCallback? onTap;
+  final Color? foreground;
+  final Color? background;
+  final Color? borderColor;
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    final fg = foreground ?? scheme.onSurfaceVariant;
+    final bg = background ?? scheme.surfaceContainerHigh;
+    final border = borderColor ?? scheme.outlineVariant;
+    final pill = Container(
+      height: 24,
+      padding: EdgeInsets.symmetric(horizontal: icon == null ? 8 : 6),
+      decoration: BoxDecoration(
+        color: bg,
+        borderRadius: BorderRadius.circular(AppRadii.sm),
+        border: Border.all(color: border),
+      ),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          if (icon != null) ...[
+            Icon(icon, size: 13, color: fg),
+            const SizedBox(width: 4),
+          ],
+          Text(
+            label,
+            style: TextStyle(
+              fontFamily: 'monospace',
+              fontSize: 11,
+              fontWeight: FontWeight.w700,
+              color: fg,
+            ),
+          ),
+        ],
+      ),
+    );
+    final tappable = onTap == null
+        ? pill
+        : InkWell(
+            onTap: onTap,
+            borderRadius: BorderRadius.circular(AppRadii.sm),
+            child: pill,
+          );
+    return tooltip == null ? tappable : Tooltip(message: tooltip!, child: tappable);
+  }
+}
+
+class _KeyHint extends StatelessWidget {
+  const _KeyHint({required this.label});
+
+  final String label;
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    final parts = label.split(' + ');
+    return Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        for (var i = 0; i < parts.length; i++) ...[
+          if (i > 0)
+            Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 3),
+              child: Text(
+                '+',
+                style: TextStyle(fontSize: 11, color: scheme.onSurfaceVariant),
+              ),
+            ),
+          Container(
+            padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+            decoration: BoxDecoration(
+              color: scheme.surfaceContainerHigh,
+              borderRadius: BorderRadius.circular(4),
+              border: Border.all(color: scheme.outlineVariant),
+            ),
+            child: Text(
+              parts[i],
+              style: TextStyle(
+                fontFamily: 'monospace',
+                fontSize: 11,
+                fontWeight: FontWeight.w700,
+                color: scheme.onSurface,
+              ),
+            ),
+          ),
+        ],
+      ],
     );
   }
 }
