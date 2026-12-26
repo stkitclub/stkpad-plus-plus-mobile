@@ -89,7 +89,14 @@
     "lowercase": "Küçük harf",
     "showWhitespace": "Boşluk karakterlerini göster",
     "fullscreen": "Tam ekran",
-    "exitFullscreen": "Tam ekrandan çık"
+    "exitFullscreen": "Tam ekrandan çık",
+    "duplicateLine": "Satırı çoğalt",
+    "deleteLine": "Satırı sil",
+    "moveLineUp": "Satırı yukarı taşı",
+    "moveLineDown": "Satırı aşağı taşı",
+    "bookmark": "Satıra yer imi ekle",
+    "nextBookmark": "Sonraki yer imi",
+    "previousBookmark": "Önceki yer imi"
   },
   "search": {
     "title": "Bul ve Değiştir",
@@ -423,5 +430,11 @@
     "truncated": "Yalnızca ilk {count} sorun gösteriliyor",
     "unsupported": "Bu dil için sözdizimi denetleyicisi yok",
     "fixApplied": "Sorun düzeltildi"
+  },
+  "outline": {
+    "title": "Anahat",
+    "entries": "{count} sembol",
+    "empty": "Sembol bulunamadı",
+    "bookmarks": "Yer imleri"
   }
 }

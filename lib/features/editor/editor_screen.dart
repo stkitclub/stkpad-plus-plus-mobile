@@ -803,6 +803,7 @@ class _EditorScreenState extends State<EditorScreen> with WidgetsBindingObserver
 
   Future<void> _showOutlineSheet(EditorTab tab) async {
     final entries = EditingOps.outline(tab.language, tab.content);
+    final l10n = AppLocalizations.of(context);
     await showModalBottomSheet<void>(
       context: context,
       showDragHandle: true,
@@ -817,7 +818,8 @@ class _EditorScreenState extends State<EditorScreen> with WidgetsBindingObserver
                 Padding(
                   padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
                   child: Text(
-                    '${tab.title} — ${entries.length}',
+                    '${l10n.tr('outline.title')} — '
+                    '${l10n.tr('outline.entries', params: {'count': entries.length})}',
                     style: Theme.of(ctx).textTheme.titleMedium,
                   ),
                 ),
@@ -826,7 +828,7 @@ class _EditorScreenState extends State<EditorScreen> with WidgetsBindingObserver
                   child: entries.isEmpty
                       ? Center(
                           child: Text(
-                            '—',
+                            l10n.tr('outline.empty'),
                             style: TextStyle(color: scheme.onSurfaceVariant),
                           ),
                         )
@@ -2029,6 +2031,30 @@ class _EditorScreenState extends State<EditorScreen> with WidgetsBindingObserver
                   tab.transformCase(upper: false);
                   _afterMutation(tab, ws);
                   break;
+                case 'duplicateLine':
+                  if (tab.duplicateSelectedLines()) _afterMutation(tab, ws);
+                  break;
+                case 'deleteLine':
+                  if (tab.deleteSelectedLines()) _afterMutation(tab, ws);
+                  break;
+                case 'moveLineUp':
+                  if (tab.moveSelectedLinesUp()) _afterMutation(tab, ws);
+                  break;
+                case 'moveLineDown':
+                  if (tab.moveSelectedLinesDown()) _afterMutation(tab, ws);
+                  break;
+                case 'bookmark':
+                  tab.toggleBookmarkAtCursor();
+                  if (mounted) setState(() {});
+                  break;
+                case 'nextBookmark':
+                  tab.nextBookmark();
+                  if (mounted) setState(() {});
+                  break;
+                case 'previousBookmark':
+                  tab.previousBookmark();
+                  if (mounted) setState(() {});
+                  break;
                 case 'preview':
                   Navigator.of(context).push(
                     MaterialPageRoute(
@@ -2102,6 +2128,36 @@ class _EditorScreenState extends State<EditorScreen> with WidgetsBindingObserver
               PopupMenuItem(value: 'trim', child: Text(l10n.tr('editor.trimWhitespace'))),
               PopupMenuItem(value: 'upper', child: Text(l10n.tr('editor.uppercase'))),
               PopupMenuItem(value: 'lower', child: Text(l10n.tr('editor.lowercase'))),
+              const PopupMenuDivider(),
+              PopupMenuItem(
+                value: 'duplicateLine',
+                child: Text(l10n.tr('editor.duplicateLine')),
+              ),
+              PopupMenuItem(
+                value: 'deleteLine',
+                child: Text(l10n.tr('editor.deleteLine')),
+              ),
+              PopupMenuItem(
+                value: 'moveLineUp',
+                child: Text(l10n.tr('editor.moveLineUp')),
+              ),
+              PopupMenuItem(
+                value: 'moveLineDown',
+                child: Text(l10n.tr('editor.moveLineDown')),
+              ),
+              const PopupMenuDivider(),
+              PopupMenuItem(
+                value: 'bookmark',
+                child: Text(l10n.tr('editor.bookmark')),
+              ),
+              PopupMenuItem(
+                value: 'nextBookmark',
+                child: Text(l10n.tr('editor.nextBookmark')),
+              ),
+              PopupMenuItem(
+                value: 'previousBookmark',
+                child: Text(l10n.tr('editor.previousBookmark')),
+              ),
               const PopupMenuDivider(),
               if (tab.language.supportsPreview)
                 PopupMenuItem(value: 'preview', child: Text(l10n.tr('preview.title'))),
@@ -2425,6 +2481,14 @@ class _StatusBar extends StatelessWidget {
                 label: l10n.tr('phase3.clearHighlights'),
                 tooltip: l10n.tr('phase3.clearHighlights'),
                 onTap: onClearHighlights,
+              ),
+            ],
+            if (tab.bookmarks.isNotEmpty) ...[
+              const SizedBox(width: 6),
+              _StatusPill(
+                icon: Icons.bookmark_rounded,
+                label: '${tab.bookmarks.length}',
+                tooltip: l10n.tr('outline.bookmarks'),
               ),
             ],
             if (lintEnabled && diagnosticsChecking) ...[

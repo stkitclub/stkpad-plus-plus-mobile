@@ -89,7 +89,14 @@
     "lowercase": "Kiçik hərflər",
     "showWhitespace": "Boşluq işarələrini göstər",
     "fullscreen": "Tam ekran",
-    "exitFullscreen": "Tam ekrandan çıx"
+    "exitFullscreen": "Tam ekrandan çıx",
+    "duplicateLine": "Sətri dublikat et",
+    "deleteLine": "Sətri sil",
+    "moveLineUp": "Sətri yuxarı köçür",
+    "moveLineDown": "Sətri aşağı köçür",
+    "bookmark": "Sətrə əlfəcin qoy",
+    "nextBookmark": "Növbəti əlfəcin",
+    "previousBookmark": "Əvvəlki əlfəcin"
   },
   "search": {
     "title": "Tap və Əvəz et",
@@ -423,5 +430,11 @@
     "truncated": "Yalnız ilk {count} problem göstərilir",
     "unsupported": "Bu dil üçün sintaksis yoxlayıcısı yoxdur",
     "fixApplied": "Problem düzəldildi"
+  },
+  "outline": {
+    "title": "Struktur",
+    "entries": "{count} simvol",
+    "empty": "Simvol tapılmadı",
+    "bookmarks": "Əlfəcinlər"
   }
 }

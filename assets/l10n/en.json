@@ -89,7 +89,14 @@
     "lowercase": "lowercase",
     "showWhitespace": "Show whitespace",
     "fullscreen": "Full screen",
-    "exitFullscreen": "Exit full screen"
+    "exitFullscreen": "Exit full screen",
+    "duplicateLine": "Duplicate line",
+    "deleteLine": "Delete line",
+    "moveLineUp": "Move line up",
+    "moveLineDown": "Move line down",
+    "bookmark": "Bookmark line",
+    "nextBookmark": "Next bookmark",
+    "previousBookmark": "Previous bookmark"
   },
   "search": {
     "title": "Find & Replace",
@@ -423,5 +430,11 @@
     "truncated": "Only the first {count} problems are shown",
     "unsupported": "No syntax checker for this language",
     "fixApplied": "Problem fixed"
+  },
+  "outline": {
+    "title": "Outline",
+    "entries": "{count} symbols",
+    "empty": "No symbols found",
+    "bookmarks": "Bookmarks"
   }
 }
