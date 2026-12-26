@@ -375,4 +375,77 @@ void main() {
       expect(second.length, 2);
     });
   });
+
+  group('EditorTab line ops and bookmarks', () {
+    test('selectLines selects whole line range including trailing newline', () {
+      final tab = makeTab('one\ntwo\nthree\n');
+      tab.selectLines(1, 1);
+      final sel = tab.controller.selection;
+      expect(tab.content.substring(sel.start, sel.end), 'two\n');
+    });
+
+    test('duplicateSelectedLines inserts copy below and supports undo', () {
+      final tab = makeTab('a\nb\nc');
+      tab.controller.selection = const TextSelection.collapsed(offset: 2); // 'b'
+      expect(tab.duplicateSelectedLines(), isTrue);
+      expect(tab.content, 'a\nb\nb\nc');
+      expect(tab.isDirty, isTrue);
+      tab.undo();
+      expect(tab.content, 'a\nb\nc');
+    });
+
+    test('deleteSelectedLines removes line and respects read-only', () {
+      final tab = makeTab('a\nb\nc');
+      tab.controller.selection = const TextSelection.collapsed(offset: 2);
+      tab.isReadOnly = true;
+      expect(tab.deleteSelectedLines(), isFalse);
+      tab.isReadOnly = false;
+      expect(tab.deleteSelectedLines(), isTrue);
+      expect(tab.content, 'a\nc');
+    });
+
+    test('moveSelectedLinesUp and moveSelectedLinesDown shift lines and bookmarks', () {
+      final tab = makeTab('a\nb\nc');
+      tab.controller.selection = const TextSelection.collapsed(offset: 2); // line 2 ('b')
+      expect(tab.toggleBookmarkAtCursor(), isTrue);
+      expect(tab.bookmarks, {2});
+
+      expect(tab.moveSelectedLinesUp(), isTrue);
+      expect(tab.content, 'b\na\nc');
+      expect(tab.bookmarks, {1});
+
+      expect(tab.moveSelectedLinesUp(), isFalse); // already at top
+      expect(tab.moveSelectedLinesDown(), isTrue);
+      expect(tab.content, 'a\nb\nc');
+      expect(tab.bookmarks, {2});
+    });
+
+    test('bookmarks toggle, cycle next/previous, clamp and clear', () {
+      final tab = makeTab('l1\nl2\nl3\nl4');
+      expect(tab.nextBookmark(), isFalse);
+      expect(tab.previousBookmark(), isFalse);
+
+      tab.controller.selection = const TextSelection.collapsed(offset: 0);
+      expect(tab.toggleBookmarkAtCursor(), isTrue); // line 1
+      tab.controller.selection = const TextSelection.collapsed(offset: 6);
+      expect(tab.toggleBookmarkAtCursor(), isTrue); // line 3
+
+      expect(tab.nextBookmark(), isTrue); // wraps to line 1
+      expect(tab.currentLine1Based, 1);
+      expect(tab.nextBookmark(), isTrue); // line 3
+      expect(tab.currentLine1Based, 3);
+      expect(tab.previousBookmark(), isTrue); // line 1
+      expect(tab.currentLine1Based, 1);
+      expect(tab.previousBookmark(), isTrue); // wraps to line 3
+      expect(tab.currentLine1Based, 3);
+
+      expect(tab.toggleBookmarkAtCursor(), isFalse); // remove line 3
+      expect(tab.bookmarks, {1});
+
+      tab.replaceText('only');
+      expect(tab.bookmarks, {1});
+      tab.clearBookmarks();
+      expect(tab.bookmarks, isEmpty);
+    });
+  });
 }

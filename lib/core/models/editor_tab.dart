@@ -1,4 +1,5 @@
 import 'package:flutter/widgets.dart';
+import 'package:stkpad_core/stkpad_core.dart' show EditingOps, TextEditResult;
 import '../encoding/text_encodings.dart';
 import '../syntax/language_spec.dart';
 import '../syntax/syntax_highlighter.dart';
@@ -99,6 +100,8 @@ class EditorTab {
   CodeLanguage? _foldCacheLanguage;
   List<FoldBlock> _foldCacheBlocks = const [];
   Set<int> foldedStartLines = <int>{};
+  /// 1-based bookmarked line numbers.
+  final Set<int> bookmarks = <int>{};
 
   String get content => controller.text;
   bool get canUndo => _undoIndex > 0;
@@ -144,6 +147,7 @@ class EditorTab {
 
     isDirty = _isDifferentFromSaved;
     foldedStartLines.clear();
+    _clampBookmarks();
     final now = DateTime.now();
 
     // Drop redo tail.
@@ -680,5 +684,165 @@ class EditorTab {
 
   void dispose() {
     controller.dispose();
+  }
+
+  /// Selects the whole lines [startLine]..[endLine] (0-based inclusive).
+  void selectLines(int startLine, int endLine) {
+    final text = controller.text;
+    if (text.isEmpty) {
+      controller.selection = const TextSelection.collapsed(offset: 0);
+      return;
+    }
+    final maxLine = (EditingOps.lineCount(text) - 1).clamp(0, 1 << 30);
+    final s = startLine.clamp(0, maxLine);
+    final e = endLine.clamp(s, maxLine);
+    final startOffset = EditingOps.lineStartOffset(text, s);
+    final endOffset = EditingOps.lineStartOffset(text, e + 1);
+    controller.selection = TextSelection(
+      baseOffset: startOffset,
+      extentOffset: endOffset,
+    );
+  }
+
+  bool _applyEditResult(TextEditResult res) {
+    if (!res.changed) return false;
+    controller.value = TextEditingValue(
+      text: res.text,
+      selection: TextSelection(
+        baseOffset: res.selectionStart.clamp(0, res.text.length),
+        extentOffset: res.selectionEnd.clamp(0, res.text.length),
+      ),
+    );
+    foldedStartLines.clear();
+    recordChange(forceSnapshot: true);
+    return true;
+  }
+
+  /// Duplicates every line touched by the selection and selects the copy.
+  bool duplicateSelectedLines() {
+    if (isReadOnly) return false;
+    final sel = controller.selection;
+    final start = sel.isValid ? sel.start : controller.text.length;
+    final end = sel.isValid ? sel.end : controller.text.length;
+    return _applyEditResult(EditingOps.duplicateLines(controller.text, start, end));
+  }
+
+  /// Deletes every line touched by the selection.
+  bool deleteSelectedLines() {
+    if (isReadOnly) return false;
+    final sel = controller.selection;
+    final start = sel.isValid ? sel.start : controller.text.length;
+    final end = sel.isValid ? sel.end : controller.text.length;
+    final res = EditingOps.deleteLines(controller.text, start, end);
+    return _applyEditResult(res);
+  }
+
+  /// Moves the selected line block up by one line.
+  bool moveSelectedLinesUp() {
+    if (isReadOnly) return false;
+    final sel = controller.selection;
+    final start = sel.isValid ? sel.start : controller.text.length;
+    final end = sel.isValid ? sel.end : controller.text.length;
+    final range = EditingOps.selectedLineRange(controller.text, start, end);
+    final res = EditingOps.moveLinesUp(controller.text, start, end);
+    if (!res.changed) return false;
+    _shiftBookmarksForMove(range.startLine + 1, range.endLine + 1, -1);
+    return _applyEditResult(res);
+  }
+
+  /// Moves the selected line block down by one line.
+  bool moveSelectedLinesDown() {
+    if (isReadOnly) return false;
+    final sel = controller.selection;
+    final start = sel.isValid ? sel.start : controller.text.length;
+    final end = sel.isValid ? sel.end : controller.text.length;
+    final range = EditingOps.selectedLineRange(controller.text, start, end);
+    final res = EditingOps.moveLinesDown(controller.text, start, end);
+    if (!res.changed) return false;
+    _shiftBookmarksForMove(range.startLine + 1, range.endLine + 1, 1);
+    return _applyEditResult(res);
+  }
+
+  void _shiftBookmarksForMove(int startLine1, int endLine1, int delta) {
+    if (bookmarks.isEmpty) return;
+    final updated = <int>{};
+    for (final b in bookmarks) {
+      if (b >= startLine1 && b <= endLine1) {
+        updated.add(b + delta);
+      } else if (delta == -1 && b == startLine1 - 1) {
+        updated.add(endLine1);
+      } else if (delta == 1 && b == endLine1 + 1) {
+        updated.add(startLine1);
+      } else {
+        updated.add(b);
+      }
+    }
+    bookmarks
+      ..clear()
+      ..addAll(updated);
+  }
+
+  void _clampBookmarks() {
+    if (bookmarks.isEmpty) return;
+    final maxLine = EditingOps.lineCount(controller.text);
+    if (maxLine <= 0) {
+      bookmarks.clear();
+      return;
+    }
+    bookmarks.removeWhere((line) => line < 1 || line > maxLine);
+  }
+
+  /// 1-based line number of the current caret position.
+  int get currentLine1Based {
+    final text = controller.text;
+    if (text.isEmpty) return 1;
+    final sel = controller.selection;
+    final offset = (sel.isValid ? sel.baseOffset : 0).clamp(0, text.length);
+    return _lineIndexAtOffset(offset) + 1;
+  }
+
+  /// Toggles a bookmark on the line containing the caret.
+  /// Returns true if a bookmark was added, false if removed.
+  bool toggleBookmarkAtCursor() {
+    final line = currentLine1Based;
+    if (bookmarks.contains(line)) {
+      bookmarks.remove(line);
+      return false;
+    }
+    bookmarks.add(line);
+    return true;
+  }
+
+  /// Jumps the caret to the next bookmarked line (wrapping around).
+  bool nextBookmark() {
+    _clampBookmarks();
+    if (bookmarks.isEmpty) return false;
+    final sorted = bookmarks.toList()..sort();
+    final current = currentLine1Based;
+    final target = sorted.firstWhere((l) => l > current, orElse: () => sorted.first);
+    _jumpToLine1Based(target);
+    return true;
+  }
+
+  /// Jumps the caret to the previous bookmarked line (wrapping around).
+  bool previousBookmark() {
+    _clampBookmarks();
+    if (bookmarks.isEmpty) return false;
+    final sorted = bookmarks.toList()..sort();
+    final current = currentLine1Based;
+    final before = sorted.where((l) => l < current).toList();
+    final target = before.isNotEmpty ? before.last : sorted.last;
+    _jumpToLine1Based(target);
+    return true;
+  }
+
+  void clearBookmarks() {
+    bookmarks.clear();
+  }
+
+  void _jumpToLine1Based(int line1) {
+    final offset = EditingOps.lineStartOffset(controller.text, line1 - 1)
+        .clamp(0, controller.text.length);
+    controller.selection = TextSelection.collapsed(offset: offset);
   }
 }
