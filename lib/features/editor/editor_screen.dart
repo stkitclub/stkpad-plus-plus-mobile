@@ -4,6 +4,7 @@ import 'dart:isolate';
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
+import 'package:stkpad_core/stkpad_core.dart' show EditingOps;
 import '../../core/constants/app_brand.dart';
 import '../../core/diagnostics/diagnostics_engine.dart';
 import '../../core/encoding/text_encodings.dart';
@@ -759,12 +760,120 @@ class _EditorScreenState extends State<EditorScreen> with WidgetsBindingObserver
       key(LogicalKeyboardKey.keyG): () => _showGotoLine(tab),
       key(LogicalKeyboardKey.slash): () =>
           _toggleCommentAction(tab, ws, settings),
+      key(LogicalKeyboardKey.keyD): () {
+        if (tab.duplicateSelectedLines()) {
+          if (mounted) setState(() {});
+        }
+      },
+      key(LogicalKeyboardKey.keyK, shift: true): () {
+        if (tab.deleteSelectedLines()) {
+          if (mounted) setState(() {});
+        }
+      },
+      key(LogicalKeyboardKey.arrowUp, control: false, alt: true): () {
+        if (tab.moveSelectedLinesUp()) {
+          if (mounted) setState(() {});
+        }
+      },
+      key(LogicalKeyboardKey.arrowDown, control: false, alt: true): () {
+        if (tab.moveSelectedLinesDown()) {
+          if (mounted) setState(() {});
+        }
+      },
+      const SingleActivator(LogicalKeyboardKey.f2, control: true): () {
+        tab.toggleBookmarkAtCursor();
+        if (mounted) setState(() {});
+      },
+      const SingleActivator(LogicalKeyboardKey.f2): () {
+        tab.nextBookmark();
+        if (mounted) setState(() {});
+      },
+      const SingleActivator(LogicalKeyboardKey.f2, shift: true): () {
+        tab.previousBookmark();
+        if (mounted) setState(() {});
+      },
+      key(LogicalKeyboardKey.keyO, shift: true): () => _showOutlineSheet(tab),
       const SingleActivator(LogicalKeyboardKey.f8): () =>
           _navigateProblem(tab, ws, settings, 1),
       const SingleActivator(LogicalKeyboardKey.f8, shift: true): () =>
           _navigateProblem(tab, ws, settings, -1),
       const SingleActivator(LogicalKeyboardKey.f1): _showShortcutsHelp,
     };
+  }
+
+  Future<void> _showOutlineSheet(EditorTab tab) async {
+    final entries = EditingOps.outline(tab.language, tab.content);
+    await showModalBottomSheet<void>(
+      context: context,
+      showDragHandle: true,
+      builder: (ctx) {
+        final scheme = Theme.of(ctx).colorScheme;
+        return SafeArea(
+          child: SizedBox(
+            height: 360,
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+                  child: Text(
+                    '${tab.title} — ${entries.length}',
+                    style: Theme.of(ctx).textTheme.titleMedium,
+                  ),
+                ),
+                const Divider(height: 1),
+                Expanded(
+                  child: entries.isEmpty
+                      ? Center(
+                          child: Text(
+                            '—',
+                            style: TextStyle(color: scheme.onSurfaceVariant),
+                          ),
+                        )
+                      : ListView.builder(
+                          itemCount: entries.length,
+                          itemBuilder: (_, i) {
+                            final e = entries[i];
+                            return ListTile(
+                              dense: true,
+                              contentPadding: EdgeInsets.only(
+                                left: 16.0 + (e.depth.clamp(0, 4) * 14.0),
+                                right: 16,
+                              ),
+                              title: Text(
+                                e.name,
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                              ),
+                              subtitle: Text(e.kind),
+                              trailing: Text(
+                                ':${e.line}',
+                                style: TextStyle(
+                                  fontFamily: 'monospace',
+                                  color: scheme.onSurfaceVariant,
+                                ),
+                              ),
+                              onTap: () {
+                                Navigator.pop(ctx);
+                                final offset = EditingOps.lineStartOffset(
+                                  tab.content,
+                                  (e.line - 1).clamp(0, 1 << 30),
+                                );
+                                tab.controller.selection =
+                                    TextSelection.collapsed(offset: offset);
+                                _editorFocus.requestFocus();
+                                if (mounted) setState(() {});
+                              },
+                            );
+                          },
+                        ),
+                ),
+              ],
+            ),
+          ),
+        );
+      },
+    );
   }
 
   Future<void> _showShortcutsHelp() async {
