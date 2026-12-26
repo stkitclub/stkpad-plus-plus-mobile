@@ -15,7 +15,7 @@ Binary artifacts (`.apk`, `.aab`, `build/`, `dist/`) are **not committed** to th
 
 ## Versioning
 
-- App version: see `version:` in `pubspec.yaml` (`1.1.0+2` at the time of writing).
+- App version: see `version:` in `pubspec.yaml` (`1.2.0+3` at the time of writing).
 - Human-readable build label: `AppBrand.appVersion` and `AppBrand.buildNumber` in `lib/core/constants/app_brand.dart` (keep in sync with `pubspec.yaml`; enforced by `test/l10n/l10n_parity_test.dart` and `test/release/release_docs_test.dart`).
 - Before a release, update both values, update `CHANGELOG.md`/`README.md`, and tag the commit (e.g. `v1.0.0`).
 
@@ -74,14 +74,14 @@ Then add the signing config to `android/app/build.gradle.kts` (or `build.gradle`
 
 ## Release checklist
 
-- [ ] `pubspec.yaml` version/build number bumped (current: `1.1.0+2`)
+- [ ] `pubspec.yaml` version/build number bumped (current: `1.2.0+3`)
 - [ ] `AppBrand.appVersion` / `AppBrand.buildNumber` match
 - [ ] `CHANGELOG.md` updated and tagged (e.g. `v1.0.0`)
 - [ ] `THIRD_PARTY_NOTICES.md` matches `pubspec.lock` (rerun `flutter pub deps --no-dev --style=compact` if dependencies changed)
 - [ ] `PRIVACY.md`, `SECURITY.md`, `CONTRIBUTING.md`, `CODE_OF_CONDUCT.md`, `LICENSE` present and current (`test/release/release_docs_test.dart` enforces presence/version)
 - [ ] `dart format --output=none --set-exit-if-changed lib` (or `flutter format`)
 - [ ] `flutter analyze --no-pub` is clean
-- [ ] `flutter test --no-pub` passes (189 unit + widget + release tests)
+- [ ] `flutter test --no-pub` passes (204 unit + widget + release tests)
 - [ ] CI workflow is green and `STKPad++-Mobile-Release-APK` artifact downloads
 - [ ] Tag pushed (`git tag v1.0.0 && git push origin v1.0.0`) so the **Releases** page shows the APK + `SHA256SUMS.txt`
 - [ ] Smoke-test on a physical Android device: launch, open file, edit, save, import/export, preview, settings/locale switch

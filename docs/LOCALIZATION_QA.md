@@ -1,10 +1,10 @@
 # Localization & Developer Terminology QA Report
 
-This audit covers all **322 localization keys** across `assets/l10n/en.json`, `assets/l10n/az.json`, `assets/l10n/tr.json`, and `assets/l10n/ru.json`.
+This audit covers all **383 localization keys** across `assets/l10n/en.json`, `assets/l10n/az.json`, `assets/l10n/tr.json`, and `assets/l10n/ru.json`.
 
 ## Automated Checks
 - Automated by `test/l10n/l10n_parity_test.dart` (run via `flutter test --no-pub`).
-- **Key parity**: 322 / 322 keys present in every language (0 missing, 0 extra).
+- **Key parity**: 383 / 383 keys present in every language (0 missing, 0 extra).
 - **Empty strings**: 0 empty values.
 - **Placeholder parity**: `{count}`-style placeholders match the English string for every key.
 - **Usage coverage**: every literal `tr('...')` key in `lib/` exists in `en.json`, and every `CodeLanguage` / `AppEncoding` enum has its `languages.*` / `encodings.*` key.

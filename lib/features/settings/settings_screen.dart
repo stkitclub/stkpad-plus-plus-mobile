@@ -316,6 +316,13 @@ class SettingsScreen extends StatelessWidget {
                   value: settings.restoreSession,
                   onChanged: settings.setRestoreSession,
                 ),
+                const Divider(),
+                SwitchListTile(
+                  title: Text(l10n.tr('settings.lintChecking')),
+                  subtitle: Text(l10n.tr('settings.lintCheckingSubtitle')),
+                  value: settings.lintEnabled,
+                  onChanged: settings.setLintEnabled,
+                ),
               ],
             ),
           ),

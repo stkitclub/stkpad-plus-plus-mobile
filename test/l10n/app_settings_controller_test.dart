@@ -86,11 +86,23 @@ void main() {
       expect(settings.restoreSession, isFalse);
       await settings.setShowKeyboardToolbar(false);
       expect(settings.showKeyboardToolbar, isFalse);
+      await settings.setLintEnabled(false);
+      expect(settings.lintEnabled, isFalse);
 
       final prefs = await SharedPreferences.getInstance();
       expect(prefs.getString('stkpad_locale'), 'tr');
       expect(prefs.getInt('stkpad_tab_size'), 8);
       expect(prefs.getBool('stkpad_use_spaces'), isFalse);
+      expect(prefs.getBool('stkpad_lint_enabled'), isFalse);
+      settings.dispose();
+    });
+
+    test('loadSaved restores the live lint preference', () async {
+      SharedPreferences.setMockInitialValues({'stkpad_lint_enabled': false});
+      final settings = AppSettingsController();
+      expect(settings.lintEnabled, isTrue);
+      await settings.loadSaved();
+      expect(settings.lintEnabled, isFalse);
       settings.dispose();
     });
 

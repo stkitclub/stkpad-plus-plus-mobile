@@ -134,6 +134,13 @@ jobs:
         working-directory: build_src
         run: flutter pub get
 
+      - name: Analyze and test shared core package
+        working-directory: build_src/packages/stkpad_core
+        run: |
+          dart pub get
+          dart analyze
+          dart test
+
       - name: Static analysis and tests
         working-directory: build_src
         run: |

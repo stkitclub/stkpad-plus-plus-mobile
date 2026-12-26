@@ -353,6 +353,169 @@ void main() {
     });
   });
 
+  group('language-specific coloring fixes', () {
+    test('1) Python string prefixes stay part of the string token', () {
+      const src = 'a = rf"x {y} z"\nb = RB\'q\'\nc = print(f(x))';
+      final raw = tokenAt(CodeLanguage.python, src, 'rf"x {y} z"');
+      expect(raw.kind, SyntaxTokenKind.string);
+      expect(raw.textIn(src), 'rf"x {y} z"');
+      expect(tokenAt(CodeLanguage.python, src, "RB'q'").kind,
+          SyntaxTokenKind.string);
+      expect(tokenAt(CodeLanguage.python, src, "RB'q'").textIn(src),
+          "RB'q'");
+      // `f(x)` is a call, not a prefix glued onto code; `print` stays a keyword.
+      expect(tokenAt(CodeLanguage.python, src, 'f(').kind,
+          SyntaxTokenKind.functionName);
+      expect(tokenAt(CodeLanguage.python, src, 'print').kind,
+          SyntaxTokenKind.keyword);
+    });
+
+    test('2) C++ raw strings are one string token with any delimiter', () {
+      const src =
+          'auto a = R"xy({ } )( " )xy"; auto b = u8R"delim(raw ) not end)delim";';
+      final a = tokenAt(CodeLanguage.cpp, src, 'R"xy({ } )( " )xy"');
+      expect(a.kind, SyntaxTokenKind.string);
+      expect(a.textIn(src), 'R"xy({ } )( " )xy"');
+      final b = tokenAt(
+          CodeLanguage.cpp, src, 'u8R"delim(raw ) not end)delim"');
+      expect(b.kind, SyntaxTokenKind.string);
+      expect(b.textIn(src), 'u8R"delim(raw ) not end)delim"');
+      // A plain string with `R` in a word is not mistaken for a raw string.
+      const plainSrc = 'auto x = SOME_RAW; auto y = "a ) b";';
+      expect(tokenAt(CodeLanguage.cpp, plainSrc, '"a ) b"').kind,
+          SyntaxTokenKind.string);
+      expect(tokenAt(CodeLanguage.cpp, plainSrc, 'SOME_RAW').kind,
+          SyntaxTokenKind.plain);
+    });
+
+    test('3) CDATA sections and processing instructions are comment-colored',
+        () {
+      const xml =
+          '<?xml version="1.0"?><root><![CDATA[ <tag> & ]]><item/></root>';
+      expect(tokenAt(CodeLanguage.xml, xml, '<?xml version="1.0"?>').kind,
+          SyntaxTokenKind.comment);
+      expect(tokenAt(CodeLanguage.xml, xml, '<![CDATA[ <tag> & ]]>').kind,
+          SyntaxTokenKind.comment);
+      expect(tokenAt(CodeLanguage.xml, xml, '<![CDATA[ <tag> & ]]>').textIn(xml),
+          '<![CDATA[ <tag> & ]]>');
+      expect(tokenAt(CodeLanguage.xml, xml, 'root').kind, SyntaxTokenKind.tag);
+      expect(tokenAt(CodeLanguage.xml, xml, '<item/').kind,
+          SyntaxTokenKind.tag);
+      const html = '<p><![CDATA[ raw ]]></p>';
+      expect(tokenAt(CodeLanguage.html, html, '<![CDATA[ raw ]]>').kind,
+          SyntaxTokenKind.comment);
+    });
+
+    test('4) member access makes the next identifier a plain member name', () {
+      const js = 'const a = obj.class; const b = obj?.default;';
+      expect(tokenAt(CodeLanguage.javascript, js, 'class').kind,
+          SyntaxTokenKind.typeName);
+      expect(tokenAt(CodeLanguage.javascript, js, 'default').kind,
+          SyntaxTokenKind.typeName);
+      expect(tokenAt(CodeLanguage.javascript, js, 'const').kind,
+          SyntaxTokenKind.keyword);
+      const cpp = 'auto x = ptr->new; auto y = Base::default;';
+      expect(tokenAt(CodeLanguage.cpp, cpp, 'new').kind,
+          SyntaxTokenKind.typeName);
+      expect(tokenAt(CodeLanguage.cpp, cpp, 'default').kind,
+          SyntaxTokenKind.typeName);
+      // At statement level the same words remain keywords.
+      expect(tokenAt(CodeLanguage.javascript, 'class A {}', 'class').kind,
+          SyntaxTokenKind.keyword);
+      expect(tokenAt(CodeLanguage.csharp, 'class A { int newValue; }', 'class').kind,
+          SyntaxTokenKind.keyword);
+    });
+
+    test('5) CSS hex colors only inside declaration values; selectors stay selectors',
+        () {
+      const src = '#footer, #abc { border-color: #ff00aa; --accent: #123; '
+          'margin: -0.5rem; }\n.box { color: #abc; }';
+      final footer = tokenAt(CodeLanguage.css, src, 'footer');
+      expect(footer.kind, SyntaxTokenKind.typeName);
+      expect(footer.textIn(src), 'footer');
+      final idSelector = tokenAt(CodeLanguage.css, src, '#abc');
+      expect(idSelector.kind, SyntaxTokenKind.typeName);
+      expect(idSelector.textIn(src), '#abc');
+      // Same spelling inside a value is a color number.
+      final color = tokenAt(CodeLanguage.css, src, '#abc', occurrence: 1);
+      expect(color.kind, SyntaxTokenKind.number);
+      expect(tokenAt(CodeLanguage.css, src, '#ff00aa').kind,
+          SyntaxTokenKind.number);
+      final prop = tokenAt(CodeLanguage.css, src, 'border-color');
+      expect(prop.kind, SyntaxTokenKind.typeName);
+      expect(prop.textIn(src), 'border-color');
+      final custom = tokenAt(CodeLanguage.css, src, '--accent');
+      expect(custom.kind, SyntaxTokenKind.typeName);
+      expect(tokenAt(CodeLanguage.css, src, '#123').kind,
+          SyntaxTokenKind.number);
+      expect(tokenAt(CodeLanguage.css, src, 'rem').kind,
+          SyntaxTokenKind.typeName);
+      expect(tokenAt(CodeLanguage.css, src, 'box').kind,
+          SyntaxTokenKind.typeName);
+    });
+
+    test('6) YAML flow mapping keys after { [ or , are keys', () {
+      const src = 'flow: {a: 1, b: [x, y]}\n';
+      expect(tokenAt(CodeLanguage.yaml, src, 'flow').kind,
+          SyntaxTokenKind.key);
+      final a = tokenAt(CodeLanguage.yaml, src, 'a');
+      expect(a.kind, SyntaxTokenKind.key);
+      expect(a.textIn(src), 'a');
+      final b = tokenAt(CodeLanguage.yaml, src, 'b');
+      expect(b.kind, SyntaxTokenKind.key);
+      expect(b.textIn(src), 'b');
+      expect(tokenAt(CodeLanguage.yaml, src, 'x').kind, SyntaxTokenKind.plain);
+      expect(tokenAt(CodeLanguage.yaml, src, 'y').kind, SyntaxTokenKind.plain);
+    });
+
+    test('7) JSON only double-quoted strings are strings', () {
+      const src = "{'a': 1, \"b\": \"c\"}";
+      expect(tokenAt(CodeLanguage.json, src, "'a'").kind,
+          isNot(SyntaxTokenKind.string));
+      expect(tokenAt(CodeLanguage.json, src, '"b"').kind,
+          SyntaxTokenKind.key);
+      expect(tokenAt(CodeLanguage.json, src, '"c"').kind,
+          SyntaxTokenKind.string);
+      // SQL keeps its single-quoted strings.
+      expect(tokenAt(CodeLanguage.sql, "SELECT 'x'", "'x'").kind,
+          SyntaxTokenKind.string);
+    });
+
+    test('8) ALL_CAPS constants stay plain; PascalCase types only in code', () {
+      expect(tokenAt(CodeLanguage.c, 'const int MAX_SIZE = 10;', 'MAX_SIZE').kind,
+          SyntaxTokenKind.plain);
+      expect(tokenAt(CodeLanguage.c, 'MyType value;', 'MyType').kind,
+          SyntaxTokenKind.typeName);
+      expect(tokenAt(CodeLanguage.python, 'MAX_SIZE = 10', 'MAX_SIZE').kind,
+          SyntaxTokenKind.plain);
+      const html = '<p>HelloWorld</p>';
+      expect(tokenAt(CodeLanguage.html, html, 'HelloWorld').kind,
+          SyntaxTokenKind.plain);
+      const yaml = 'Title: HelloWorld\n';
+      expect(tokenAt(CodeLanguage.yaml, yaml, 'HelloWorld').kind,
+          SyntaxTokenKind.plain);
+    });
+
+    test('9) backticks are strings only in JS/TS, Bash and Markdown', () {
+      const js = r'const t = `hi ${name}`;';
+      final jsTok = tokenAt(CodeLanguage.javascript, js, r'`hi ${name}`');
+      expect(jsTok.kind, SyntaxTokenKind.string);
+      expect(jsTok.textIn(js), r'`hi ${name}`');
+      expect(tokenAt(CodeLanguage.typescript, r'const t = `x`;', '`x`').kind,
+          SyntaxTokenKind.string);
+      expect(tokenAt(CodeLanguage.bash, 'echo `date`', '`date`').kind,
+          SyntaxTokenKind.string);
+      expect(tokenAt(CodeLanguage.markdown, 'use `code` here', '`code`').kind,
+          SyntaxTokenKind.string);
+      expect(tokenAt(CodeLanguage.json, '"a": `x`', '`x`').kind,
+          isNot(SyntaxTokenKind.string));
+      expect(tokenAt(CodeLanguage.python, 'x = `y`', '`y`').kind,
+          isNot(SyntaxTokenKind.string));
+      expect(tokenAt(CodeLanguage.sql, 'SELECT `col` FROM t', '`col`').kind,
+          isNot(SyntaxTokenKind.string));
+    });
+  });
+
   group('SyntaxHighlightingController', () {
     late BuildContext context;
     late CodeSyntaxPalette palette;

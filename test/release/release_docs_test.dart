@@ -69,21 +69,21 @@ void main() {
       expect(license, contains('THE SOFTWARE IS PROVIDED "AS IS"'));
     });
 
-    test('version 1.1.0 is consistent across pubspec, brand and CHANGELOG', () {
+    test('version 1.2.0 is consistent across pubspec, brand and CHANGELOG', () {
       final pubspec = _read('pubspec.yaml');
       expect(pubspec, contains('version: ${AppBrand.appVersion}+${AppBrand.buildNumber}'));
-      expect(AppBrand.appVersion, '1.1.0');
-      expect(AppBrand.buildNumber, 2);
+      expect(AppBrand.appVersion, '1.2.0');
+      expect(AppBrand.buildNumber, 3);
 
       final changelog = _read('CHANGELOG.md');
       final heading = RegExp(r'^## \[([0-9]+\.[0-9]+\.[0-9]+)\]', multiLine: true)
           .firstMatch(changelog);
       expect(heading, isNotNull);
       expect(heading!.group(1), AppBrand.appVersion);
-      expect(changelog, contains('## [1.1.0]'));
+      expect(changelog, contains('## [1.2.0]'));
 
       final readme = _read('README.md');
-      expect(readme, contains('1.1.0'));
+      expect(readme, contains('1.2.0'));
     });
 
     test('every direct pubspec dependency is attributed in THIRD_PARTY_NOTICES', () {
@@ -115,7 +115,7 @@ void main() {
       expect(notices, contains('Mozilla Public License 2.0'));
       expect(notices, contains('Notepad++'));
       expect(notices, contains('IT Club STK'));
-      expect(notices, contains('1.1.0+2'));
+      expect(notices, contains('1.2.0+3'));
     });
 
     test('privacy policy promises offline/no-telemetry behaviour', () {
@@ -124,7 +124,7 @@ void main() {
       expect(privacy.toLowerCase(), contains('does not collect'));
       expect(privacy.toLowerCase(), contains('no analytics'));
       expect(privacy, contains('Storage Access Framework'));
-      expect(privacy, contains('1.1.0'));
+      expect(privacy, contains('1.2.0'));
     });
 
     test('Android build scripts never request the INTERNET permission', () {
@@ -155,25 +155,25 @@ void main() {
       }
     });
 
-    test('all four locales hold the documented 322 keys', () {
+    test('all four locales hold the documented 383 keys', () {
       expect(AppBrand.supportedLocales, ['az', 'tr', 'en', 'ru']);
       for (final lang in AppBrand.supportedLocales) {
         final decoded =
             json.decode(_read('assets/l10n/$lang.json')) as Map<String, dynamic>;
-        expect(_flatten(decoded).length, 322, reason: '$lang.json key count');
+        expect(_flatten(decoded).length, 383, reason: '$lang.json key count');
       }
-      expect(_read('README.md'), contains('322'));
-      expect(_read('docs/LOCALIZATION_QA.md'), contains('322'));
+      expect(_read('README.md'), contains('383'));
+      expect(_read('docs/LOCALIZATION_QA.md'), contains('383'));
     });
 
     test('README and DISTRIBUTION document the release checks', () {
       final readme = _read('README.md');
-      expect(readme, contains('189 test'));
+      expect(readme, contains('204 test'));
       expect(readme, contains('Versiya'));
       final distribution = _read('DISTRIBUTION.md');
-      expect(distribution, contains('1.1.0+2'));
+      expect(distribution, contains('1.2.0+3'));
       expect(distribution, contains('THIRD_PARTY_NOTICES.md'));
-      expect(distribution, contains('189 unit + widget + release tests'));
+      expect(distribution, contains('204 unit + widget + release tests'));
     });
   });
 }

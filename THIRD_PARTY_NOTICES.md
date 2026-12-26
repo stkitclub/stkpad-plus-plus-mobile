@@ -5,7 +5,7 @@ The application is built with Flutter and uses the open-source packages listed
 below. Each package remains under its own license; this file records the
 attribution required by those licenses.
 
-Versions reflect `pubspec.lock` at release **1.1.0+2**. Before a release, rerun
+Versions reflect `pubspec.lock` at release **1.2.0+3**. Before a release, rerun
 `flutter pub deps --no-dev --style=compact` and update this file if any
 dependency version changes.
 
@@ -27,6 +27,7 @@ dependency version changes.
 | `share_plus` (+ platform_interface) | 10.1.4 / 5.0.2 | BSD-3-Clause | Copyright 2017, the Flutter project authors; platform interface: Copyright 2017 The Chromium Authors |
 | `crypto` | 3.0.8 | BSD-3-Clause | Copyright 2015, the Dart project authors |
 | `intl` | 0.20.3 | BSD-3-Clause | Copyright 2013, the Dart project authors |
+| `stkpad_core` (shared pure-Dart core: syntax tokenizer, formatters, encodings, diff, diagnostics) | 1.2.0 (in-repo `packages/stkpad_core`) | MIT | Copyright (c) 2026 IT Club STK (original work); vendors no third-party source |
 
 ## Transitive runtime dependencies
 
@@ -73,7 +74,8 @@ Android APK the Linux/Windows/macOS/web-only implementations are not compiled.
 | `web` | 1.1.2 | BSD-3-Clause | Copyright 2023, the Dart project authors |
 | `win32` | 5.15.0 | BSD-3-Clause | Copyright (c) 2024, Halil Durmus (Windows only) |
 | `xdg_directories` | 1.1.0 | BSD-3-Clause | Copyright 2013 The Flutter Authors (Linux only) |
-| `xml` | 7.2.0 | MIT | Copyright (c) 2006-2026 Lukas Renggli |
+| `xml` | 7.2.0 | MIT | Copyright (c) 2006-2026 Lukas Renggli (transitive via `stkpad_core`, used by the XML/HTML scanner) |
+| `yaml` | 3.1.4 | MIT | Copyright (c) 2014, the Dart project authors; Copyright (c) 2006, Kirill Simonov (transitive via `stkpad_core`, used by the YAML scanner) |
 
 ## Development / test-only dependencies (not shipped in the APK)
 

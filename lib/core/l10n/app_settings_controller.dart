@@ -29,6 +29,7 @@ class AppSettingsController extends ChangeNotifier {
   static const String _prefShowToolbarKey = 'stkpad_show_toolbar';
   static const String _prefToolbarSymbolsKey = 'stkpad_toolbar_symbols';
   static const String _prefCustomSymbolsKey = 'stkpad_custom_toolbar_symbols';
+  static const String _prefLintEnabledKey = 'stkpad_lint_enabled';
 
   static const List<int> allowedTabSizes = [2, 4, 8];
 
@@ -49,6 +50,7 @@ class AppSettingsController extends ChangeNotifier {
   bool _hapticFeedback = true;
   bool _restoreSession = true;
   bool _showKeyboardToolbar = true;
+  bool _lintEnabled = true;
   List<String> _toolbarSymbols = List<String>.from(defaultToolbarSymbols);
   List<ToolbarCustomSymbol> _customSymbols = [];
   Timer? _fontPersistTimer;
@@ -67,6 +69,7 @@ class AppSettingsController extends ChangeNotifier {
   bool get hapticFeedback => _hapticFeedback;
   bool get restoreSession => _restoreSession;
   bool get showKeyboardToolbar => _showKeyboardToolbar;
+  bool get lintEnabled => _lintEnabled;
   List<String> get toolbarSymbols => List.unmodifiable(_toolbarSymbols);
   List<ToolbarCustomSymbol> get customSymbols =>
       List.unmodifiable(_customSymbols);
@@ -172,6 +175,7 @@ class AppSettingsController extends ChangeNotifier {
       _hapticFeedback = prefs.getBool(_prefHapticKey) ?? true;
       _restoreSession = prefs.getBool(_prefRestoreSessionKey) ?? true;
       _showKeyboardToolbar = prefs.getBool(_prefShowToolbarKey) ?? true;
+      _lintEnabled = prefs.getBool(_prefLintEnabledKey) ?? true;
       final savedSyms = prefs.getStringList(_prefToolbarSymbolsKey);
       if (savedSyms != null && savedSyms.isNotEmpty) {
         _toolbarSymbols = List<String>.from(savedSyms);
@@ -317,6 +321,14 @@ class AppSettingsController extends ChangeNotifier {
     notifyListeners();
     final prefs = await SharedPreferences.getInstance();
     await prefs.setBool(_prefShowToolbarKey, value);
+  }
+
+  Future<void> setLintEnabled(bool value) async {
+    if (_lintEnabled == value) return;
+    _lintEnabled = value;
+    notifyListeners();
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setBool(_prefLintEnabledKey, value);
   }
 
   Future<void> setToolbarSymbols(List<String> symbols) async {

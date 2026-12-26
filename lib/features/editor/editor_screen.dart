@@ -1,7 +1,11 @@
+import 'dart:async';
+import 'dart:isolate';
+
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 import '../../core/constants/app_brand.dart';
+import '../../core/diagnostics/diagnostics_engine.dart';
 import '../../core/encoding/text_encodings.dart';
 import '../../core/formatters/code_formatters.dart';
 import '../../core/l10n/app_localizations.dart';
@@ -25,6 +29,32 @@ import 'widgets/custom_symbol_dialog.dart';
 import 'widgets/dev_toolbar.dart';
 import 'widgets/tab_bar_strip.dart';
 
+/// Trailing end of the leading window shown when a background isolate is
+/// unavailable for a very large document. Prefers a complete-line boundary.
+String _diagnosticsWindow(String text) {
+  const cap = DiagnosticsEngine.largeFileThreshold;
+  if (text.length <= cap) return text;
+  final cut = text.lastIndexOf('\n', cap);
+  return text.substring(0, cut > 0 ? cut + 1 : cap);
+}
+
+/// Analyses [text] for [language]. Very large documents run in a background
+/// isolate so typing stays responsive; if the isolate cannot start, the scan
+/// degrades to the leading visible window instead of blocking or crashing.
+Future<DiagnosticsResult> _analyzeDiagnostics(
+  CodeLanguage language,
+  String text,
+) async {
+  if (text.length <= DiagnosticsEngine.largeFileThreshold) {
+    return DiagnosticsEngine.analyze(language, text);
+  }
+  try {
+    return await Isolate.run(() => DiagnosticsEngine.analyze(language, text));
+  } catch (_) {
+    return DiagnosticsEngine.analyze(language, _diagnosticsWindow(text));
+  }
+}
+
 /// Main STKPad++ Phase 3 multi-tab IDE screen.
 /// Includes inline code folding, smart auto-indent, auto-close pairs, pinch-to-zoom,
 /// active search highlights, line-ending converter, customizable dev toolbar, and snippets.
@@ -47,6 +77,19 @@ class _EditorScreenState extends State<EditorScreen> with WidgetsBindingObserver
   String? _activeTabId;
   TextEditingController? _listenedController;
   double _pinchBaseFontSize = 14.0;
+
+  // Live syntax diagnostics for the active tab. Results are keyed by the
+  // exact tab/content/language snapshot they were produced for; any edit or
+  // tab switch invalidates them immediately and bumps the request id so a
+  // late isolate/scanner result can never paint stale markers.
+  DiagnosticsResult? _diagnostics;
+  String? _diagnosticsTabId;
+  String? _diagnosticsText;
+  CodeLanguage? _diagnosticsLanguage;
+  bool _diagnosticsEnabled = false;
+  bool _diagnosticsChecking = false;
+  int _diagnosticsRequest = 0;
+  Timer? _diagnosticsDebounce;
 
   void _onActiveControllerChanged() {
     if (mounted) setState(() {});
@@ -105,6 +148,8 @@ class _EditorScreenState extends State<EditorScreen> with WidgetsBindingObserver
   @override
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
+    _diagnosticsDebounce?.cancel();
+    _diagnosticsRequest++;
     _listenedController?.removeListener(_onActiveControllerChanged);
     _editorVerticalCtrl.dispose();
     _gutterVerticalCtrl.dispose();
@@ -224,11 +269,250 @@ class _EditorScreenState extends State<EditorScreen> with WidgetsBindingObserver
     ws.notifyTabUpdated();
   }
 
-  ValidationIssue? _activeDiagnostic(EditorTab tab) {
-    if (tab.language == CodeLanguage.json) {
-      return JsonTools.validate(tab.content);
+  /// Ensures diagnostics are scheduled for the exact active snapshot. Called
+  /// from [build] without notifying: mutating cache fields mid-build is safe
+  /// because the next frame is driven by the debounce timer's [setState].
+  void _ensureDiagnostics(EditorTab tab, AppSettingsController settings) {
+    final enabled = settings.lintEnabled && DiagnosticsEngine.supports(tab.language);
+    final content = tab.content;
+    final sameSnapshot = _diagnosticsTabId == tab.id &&
+        _diagnosticsText == content &&
+        _diagnosticsLanguage == tab.language &&
+        _diagnosticsEnabled == enabled;
+    if (sameSnapshot) return;
+    _diagnosticsDebounce?.cancel();
+    final request = ++_diagnosticsRequest;
+    _diagnosticsTabId = tab.id;
+    _diagnosticsText = content;
+    _diagnosticsLanguage = tab.language;
+    _diagnosticsEnabled = enabled;
+    // Typing clears stale markers right away instead of showing old errors.
+    _diagnostics = null;
+    if (!enabled) {
+      _diagnosticsChecking = false;
+      return;
     }
-    return BracketDiagnostics.check(tab.content, tab.language);
+    _diagnosticsChecking = true;
+    _diagnosticsDebounce = Timer(const Duration(milliseconds: 250), () {
+      _startDiagnostics(request, tab.language, content);
+    });
+  }
+
+  Future<void> _startDiagnostics(
+    int request,
+    CodeLanguage language,
+    String content,
+  ) async {
+    if (!mounted || request != _diagnosticsRequest) return;
+    final result = await _analyzeDiagnostics(language, content);
+    if (!mounted || request != _diagnosticsRequest) return;
+    setState(() {
+      _diagnostics = result;
+      _diagnosticsChecking = false;
+    });
+  }
+
+  void _applyFix(EditorTab tab, WorkspaceController ws, Diagnostic diagnostic) {
+    if (tab.isReadOnly || !diagnostic.hasFix) return;
+    final fixed = diagnostic.applyFix(tab.content);
+    if (fixed == tab.content) return;
+    tab.replaceText(fixed, cursorOffset: diagnostic.offset.clamp(0, fixed.length));
+    _afterMutation(tab, ws);
+    _showSnack(AppLocalizations.of(context).tr('diagnostics.fixApplied'));
+  }
+
+  Widget _problemsPlaceholder(IconData icon, Color color, String message) {
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(24, 28, 24, 32),
+      child: Row(
+        mainAxisAlignment: MainAxisAlignment.center,
+        children: [
+          Icon(icon, color: color, size: 20),
+          const SizedBox(width: 10),
+          Flexible(
+            child: Text(message, textAlign: TextAlign.center),
+          ),
+        ],
+      ),
+    );
+  }
+
+  void _showProblemsPanel(
+    EditorTab tab,
+    WorkspaceController ws,
+    AppSettingsController settings,
+  ) {
+    final l10n = AppLocalizations.of(context);
+    final result = _diagnostics;
+    final checking = _diagnosticsChecking;
+    final supported = DiagnosticsEngine.supports(tab.language);
+    showModalBottomSheet<void>(
+      context: context,
+      isScrollControlled: true,
+      showDragHandle: true,
+      builder: (ctx) {
+        final scheme = Theme.of(ctx).colorScheme;
+        final tokens = AppThemeTokens.of(ctx);
+        final items = result?.diagnostics ?? const <Diagnostic>[];
+        return SafeArea(
+          child: ConstrainedBox(
+            constraints: BoxConstraints(
+              maxHeight: MediaQuery.sizeOf(ctx).height * 0.72,
+            ),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(16, 4, 16, 10),
+                  child: Row(
+                    children: [
+                      Icon(Icons.fact_check_outlined,
+                          color: scheme.primary, size: 20),
+                      const SizedBox(width: 8),
+                      Expanded(
+                        child: Text(
+                          l10n.tr('diagnostics.panelTitle'),
+                          style: Theme.of(ctx).textTheme.titleMedium,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+                if (result != null && result.truncated)
+                  Padding(
+                    padding: const EdgeInsets.fromLTRB(16, 0, 16, 2),
+                    child: Text(
+                      l10n.tr('diagnostics.truncated',
+                          params: {'count': items.length}),
+                      style: Theme.of(ctx).textTheme.bodySmall,
+                    ),
+                  ),
+                const Divider(height: 1),
+                if (!supported)
+                  _problemsPlaceholder(
+                    Icons.info_outline_rounded,
+                    scheme.onSurfaceVariant,
+                    l10n.tr('diagnostics.unsupported'),
+                  )
+                else if (checking && result == null)
+                  Padding(
+                    padding: const EdgeInsets.fromLTRB(24, 28, 24, 32),
+                    child: Row(
+                      mainAxisAlignment: MainAxisAlignment.center,
+                      children: [
+                        const SizedBox(
+                          width: 16,
+                          height: 16,
+                          child: CircularProgressIndicator(strokeWidth: 2),
+                        ),
+                        const SizedBox(width: 12),
+                        Text(l10n.tr('diagnostics.checking')),
+                      ],
+                    ),
+                  )
+                else if (items.isEmpty)
+                  _problemsPlaceholder(
+                    Icons.check_circle_outline_rounded,
+                    scheme.primary,
+                    l10n.tr('diagnostics.noProblems'),
+                  )
+                else
+                  Flexible(
+                    child: ListView.separated(
+                      shrinkWrap: true,
+                      itemCount: items.length,
+                      separatorBuilder: (_, __) => const Divider(height: 1),
+                      itemBuilder: (_, i) {
+                        final d = items[i];
+                        final isError = d.severity == DiagnosticSeverity.error;
+                        final isWarning =
+                            d.severity == DiagnosticSeverity.warning;
+                        final color = isError
+                            ? scheme.error
+                            : isWarning
+                                ? tokens.warning
+                                : scheme.primary;
+                        final icon = isError
+                            ? Icons.error_outline_rounded
+                            : isWarning
+                                ? Icons.warning_amber_rounded
+                                : Icons.info_outline_rounded;
+                        return ListTile(
+                          dense: true,
+                          leading: Icon(icon, color: color, size: 20),
+                          title: Text(
+                            l10n.tr(d.messageKey, params: d.params),
+                          ),
+                          subtitle: Text(
+                            'L${d.line}:${d.column} · ${d.ruleId}',
+                            style: const TextStyle(
+                              fontFamily: 'monospace',
+                              fontSize: 11,
+                            ),
+                          ),
+                          trailing: d.hasFix
+                              ? TextButton(
+                                  onPressed: () {
+                                    Navigator.pop(ctx);
+                                    _applyFix(tab, ws, d);
+                                  },
+                                  child: Text(l10n.tr('diagnostics.fixAction')),
+                                )
+                              : null,
+                          onTap: () {
+                            Navigator.pop(ctx);
+                            _jumpToOffset(tab, d.offset);
+                          },
+                        );
+                      },
+                    ),
+                  ),
+              ],
+            ),
+          ),
+        );
+      },
+    );
+  }
+
+  void _navigateProblem(
+    EditorTab tab,
+    WorkspaceController ws,
+    AppSettingsController settings,
+    int direction,
+  ) {
+    final l10n = AppLocalizations.of(context);
+    if (!settings.lintEnabled || !DiagnosticsEngine.supports(tab.language)) {
+      _showSnack(l10n.tr('diagnostics.unsupported'));
+      return;
+    }
+    final result = _diagnostics;
+    if (_diagnosticsChecking && result == null) {
+      _showSnack(l10n.tr('diagnostics.checking'));
+      return;
+    }
+    final items = result?.diagnostics ?? const <Diagnostic>[];
+    if (items.isEmpty) {
+      _showSnack(l10n.tr('diagnostics.noProblems'));
+      return;
+    }
+    final cursor = tab.controller.selection.isValid
+        ? tab.controller.selection.baseOffset
+        : -1;
+    int next;
+    if (direction >= 0) {
+      next = items.indexWhere((d) => d.offset > cursor);
+      if (next < 0) next = 0;
+    } else {
+      next = items.lastIndexWhere((d) => d.offset < cursor);
+      if (next < 0) next = items.length - 1;
+    }
+    final d = items[next];
+    _jumpToOffset(tab, d.offset);
+    _showSnack(
+      '${l10n.tr(d.messageKey, params: d.params)} · L${d.line}:${d.column}',
+    );
   }
 
   void _jumpToOffset(EditorTab tab, int offset) {
@@ -475,6 +759,10 @@ class _EditorScreenState extends State<EditorScreen> with WidgetsBindingObserver
       key(LogicalKeyboardKey.keyG): () => _showGotoLine(tab),
       key(LogicalKeyboardKey.slash): () =>
           _toggleCommentAction(tab, ws, settings),
+      const SingleActivator(LogicalKeyboardKey.f8): () =>
+          _navigateProblem(tab, ws, settings, 1),
+      const SingleActivator(LogicalKeyboardKey.f8, shift: true): () =>
+          _navigateProblem(tab, ws, settings, -1),
       const SingleActivator(LogicalKeyboardKey.f1): _showShortcutsHelp,
     };
   }
@@ -505,6 +793,8 @@ class _EditorScreenState extends State<EditorScreen> with WidgetsBindingObserver
           ('Ctrl + G', l10n.tr('editor.gotoLine')),
           ('Ctrl + P', l10n.tr('phase4.commandPalette')),
           ('Ctrl + Shift + P', l10n.tr('phase4.commandPalette')),
+          ('F8', l10n.tr('shortcuts.nextProblem')),
+          ('Shift + F8', l10n.tr('shortcuts.previousProblem')),
         ]
       ),
       (
@@ -630,19 +920,24 @@ class _EditorScreenState extends State<EditorScreen> with WidgetsBindingObserver
   void _runJsonValidate(EditorTab tab) {
     if (tab.language != CodeLanguage.json) return;
     final l10n = AppLocalizations.of(context);
-    final issue = JsonTools.validate(tab.content);
-    if (issue == null) {
+    final result = DiagnosticsEngine.analyze(CodeLanguage.json, tab.content);
+    if (result.isEmpty) {
       _showSnack(l10n.tr('phase4.jsonValid'));
-    } else {
-      _jumpToOffset(tab, issue.offset);
-      _showSnack(
-        l10n.tr(
-          'phase4.diagnosticsIssue',
-          params: {'line': issue.line, 'col': issue.column, 'msg': issue.message},
-        ),
-        isError: true,
-      );
+      return;
     }
+    final issue = result.diagnostics.first;
+    _jumpToOffset(tab, issue.offset);
+    _showSnack(
+      l10n.tr(
+        'phase4.diagnosticsIssue',
+        params: {
+          'line': issue.line,
+          'col': issue.column,
+          'msg': l10n.tr(issue.messageKey, params: issue.params),
+        },
+      ),
+      isError: true,
+    );
   }
 
   void _runMarkupFormat(EditorTab tab, WorkspaceController ws, AppSettingsController settings) {
@@ -764,6 +1059,12 @@ class _EditorScreenState extends State<EditorScreen> with WidgetsBindingObserver
           keywords: 'sql format uppercase query',
           onRun: () => _runSqlFormat(tab, ws),
         ),
+      PaletteCommand(
+        icon: Icons.fact_check_outlined,
+        title: l10n.tr('diagnostics.panelTitle'),
+        keywords: 'problems diagnostics errors warnings lint syntax',
+        onRun: () => _showProblemsPanel(tab, ws, settings),
+      ),
       PaletteCommand(
         icon: Icons.handyman_outlined,
         title: l10n.tr('phase4.devTools'),
@@ -1430,9 +1731,11 @@ class _EditorScreenState extends State<EditorScreen> with WidgetsBindingObserver
     _listenToTab(tab);
 
     tab.controller.syntaxPalette = syntax;
+    _ensureDiagnostics(tab, settings);
+    final diagnostics = _diagnostics;
+    final diagnosticsChecking = _diagnosticsChecking;
     final foldBlocks = tab.detectFoldBlocks();
     final hasActiveFolds = tab.foldedStartLines.isNotEmpty;
-    final diagnostic = _activeDiagnostic(tab);
 
     final lineCount = tab.content.isEmpty ? 1 : tab.content.split('\n').length;
     final monoStyle = TextStyle(
@@ -1582,6 +1885,9 @@ class _EditorScreenState extends State<EditorScreen> with WidgetsBindingObserver
                 case 'gotoLine':
                   await _showGotoLine(tab);
                   break;
+                case 'problems':
+                  _showProblemsPanel(tab, ws, settings);
+                  break;
                 case 'comment':
                   tab.toggleComment(settings.tabSize, settings.useSpaces);
                   _afterMutation(tab, ws);
@@ -1673,6 +1979,7 @@ class _EditorScreenState extends State<EditorScreen> with WidgetsBindingObserver
               ),
               PopupMenuItem(value: 'fold', child: Text(l10n.tr('editor.codeFolding'))),
               PopupMenuItem(value: 'gotoLine', child: Text(l10n.tr('editor.gotoLine'))),
+              PopupMenuItem(value: 'problems', child: Text(l10n.tr('diagnostics.panelTitle'))),
               const PopupMenuDivider(),
               PopupMenuItem(value: 'zoomIn', child: Text(l10n.tr('editor.zoomIn'))),
               PopupMenuItem(value: 'zoomOut', child: Text(l10n.tr('editor.zoomOut'))),
@@ -1840,23 +2147,10 @@ class _EditorScreenState extends State<EditorScreen> with WidgetsBindingObserver
             tab: tab,
             line: curLine,
             column: curCol,
-            diagnostic: diagnostic,
-            onTapDiagnostic: diagnostic == null
-                ? null
-                : () {
-                    _jumpToOffset(tab, diagnostic.offset);
-                    _showSnack(
-                      l10n.tr(
-                        'phase4.diagnosticsIssue',
-                        params: {
-                          'line': diagnostic.line,
-                          'col': diagnostic.column,
-                          'msg': diagnostic.message,
-                        },
-                      ),
-                      isError: true,
-                    );
-                  },
+            diagnostics: diagnostics,
+            diagnosticsChecking: diagnosticsChecking,
+            lintEnabled: settings.lintEnabled,
+            onTapDiagnostics: () => _showProblemsPanel(tab, ws, settings),
             hasHighlights: tab.controller.hasSearchHighlight,
             onClearHighlights: () {
               tab.controller.clearSearchHighlight();
@@ -1939,8 +2233,10 @@ class _StatusBar extends StatelessWidget {
     required this.tab,
     required this.line,
     required this.column,
-    required this.diagnostic,
-    required this.onTapDiagnostic,
+    required this.diagnostics,
+    required this.diagnosticsChecking,
+    required this.lintEnabled,
+    required this.onTapDiagnostics,
     required this.hasHighlights,
     required this.onClearHighlights,
     required this.onTapLanguage,
@@ -1952,14 +2248,30 @@ class _StatusBar extends StatelessWidget {
   final EditorTab tab;
   final int line;
   final int column;
-  final ValidationIssue? diagnostic;
-  final VoidCallback? onTapDiagnostic;
+  final DiagnosticsResult? diagnostics;
+  final bool diagnosticsChecking;
+  final bool lintEnabled;
+  final VoidCallback onTapDiagnostics;
   final bool hasHighlights;
   final VoidCallback onClearHighlights;
   final VoidCallback onTapLanguage;
   final VoidCallback onTapEncoding;
   final VoidCallback onTapLineEnding;
   final VoidCallback onTapStats;
+
+  String _diagnosticsSummary(AppLocalizations l10n, DiagnosticsResult result) {
+    final parts = <String>[];
+    if (result.errorCount > 0) {
+      parts.add(l10n.tr('diagnostics.statusErrors',
+          params: {'count': result.errorCount}));
+    }
+    if (result.warningCount > 0) {
+      parts.add(l10n.tr('diagnostics.statusWarnings',
+          params: {'count': result.warningCount}));
+    }
+    if (parts.isEmpty) parts.add(l10n.tr('diagnostics.panelTitle'));
+    return parts.join(' · ');
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -1970,95 +2282,99 @@ class _StatusBar extends StatelessWidget {
     final border = theme.dividerTheme.color ?? scheme.outlineVariant;
 
     return Container(
-      height: 36,
+      constraints: const BoxConstraints(minHeight: 36),
       padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 5),
       decoration: BoxDecoration(
         color: scheme.surface,
         border: Border(top: BorderSide(color: border, width: 1)),
       ),
-      child: Row(
-        children: [
-          Expanded(
-            flex: 3,
-            child: SingleChildScrollView(
-              scrollDirection: Axis.horizontal,
-              child: Row(
-                children: [
-                  _StatusPill(
-                    icon: Icons.my_location_rounded,
-                    label: 'Ln $line, Col $column',
-                    tooltip: l10n.tr('files.fileStats'),
-                    onTap: onTapStats,
-                  ),
-                  if (tab.isReadOnly) ...[
-                    const SizedBox(width: 6),
-                    _StatusPill(
-                      icon: Icons.lock_outline_rounded,
-                      label: l10n.tr('editor.readOnly'),
-                      foreground: scheme.onSecondaryContainer,
-                      background: scheme.secondaryContainer,
-                      borderColor: scheme.secondary.withValues(alpha: 0.45),
-                    ),
-                  ],
-                  if (hasHighlights) ...[
-                    const SizedBox(width: 6),
-                    _StatusPill(
-                      icon: Icons.highlight_off_rounded,
-                      label: l10n.tr('phase3.clearHighlights'),
-                      tooltip: l10n.tr('phase3.clearHighlights'),
-                      onTap: onClearHighlights,
-                    ),
-                  ],
-                  if (diagnostic != null) ...[
-                    const SizedBox(width: 6),
-                    _StatusPill(
-                      icon: Icons.warning_amber_rounded,
-                      label: 'L${diagnostic!.line}',
-                      foreground: scheme.onErrorContainer,
-                      background: scheme.errorContainer,
-                      borderColor: scheme.error.withValues(alpha: 0.45),
-                      onTap: onTapDiagnostic,
-                    ),
-                  ],
-                ],
-              ),
+      child: SingleChildScrollView(
+        scrollDirection: Axis.horizontal,
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            _StatusPill(
+              icon: Icons.my_location_rounded,
+              label: 'Ln $line, Col $column',
+              tooltip: l10n.tr('files.fileStats'),
+              onTap: onTapStats,
             ),
-          ),
-          const SizedBox(width: 8),
-          Flexible(
-            flex: 2,
-            child: SingleChildScrollView(
-              scrollDirection: Axis.horizontal,
-              reverse: true,
-              child: Row(
-                children: [
-                  _StatusPill(
-                    icon: Icons.keyboard_return_rounded,
-                    label: tab.lineEnding,
-                    tooltip: l10n.tr('files.lineEnding'),
-                    onTap: onTapLineEnding,
-                  ),
-                  const SizedBox(width: 6),
-                  _StatusPill(
-                    icon: Icons.text_fields_rounded,
-                    label: tab.encoding.shortLabel,
-                    tooltip: l10n.tr('files.encoding'),
-                    onTap: onTapEncoding,
-                  ),
-                  const SizedBox(width: 6),
-                  _StatusPill(
-                    label: tab.language.badge,
-                    tooltip: l10n.tr('languages.selector'),
-                    foreground: tokens.badgeForeground,
-                    background: tokens.badgeBackground,
-                    borderColor: scheme.primary.withValues(alpha: 0.45),
-                    onTap: onTapLanguage,
-                  ),
-                ],
+            if (tab.isReadOnly) ...[
+              const SizedBox(width: 6),
+              _StatusPill(
+                icon: Icons.lock_outline_rounded,
+                label: l10n.tr('editor.readOnly'),
+                foreground: scheme.onSecondaryContainer,
+                background: scheme.secondaryContainer,
+                borderColor: scheme.secondary.withValues(alpha: 0.45),
               ),
+            ],
+            if (hasHighlights) ...[
+              const SizedBox(width: 6),
+              _StatusPill(
+                icon: Icons.highlight_off_rounded,
+                label: l10n.tr('phase3.clearHighlights'),
+                tooltip: l10n.tr('phase3.clearHighlights'),
+                onTap: onClearHighlights,
+              ),
+            ],
+            if (lintEnabled && diagnosticsChecking) ...[
+              const SizedBox(width: 6),
+              _StatusPill(
+                icon: Icons.hourglass_top_rounded,
+                label: l10n.tr('diagnostics.statusChecking'),
+                tooltip: l10n.tr('diagnostics.panelTitle'),
+                onTap: onTapDiagnostics,
+              ),
+            ],
+            if (lintEnabled &&
+                diagnostics != null &&
+                !diagnostics!.isEmpty) ...[
+              const SizedBox(width: 6),
+              _StatusPill(
+                icon: diagnostics!.hasErrors
+                    ? Icons.error_outline_rounded
+                    : Icons.warning_amber_rounded,
+                label: _diagnosticsSummary(l10n, diagnostics!),
+                tooltip: l10n.tr('diagnostics.panelTitle'),
+                foreground: diagnostics!.hasErrors
+                    ? scheme.onErrorContainer
+                    : tokens.warning,
+                background: diagnostics!.hasErrors
+                    ? scheme.errorContainer
+                    : scheme.surfaceContainerHigh,
+                borderColor: (diagnostics!.hasErrors
+                        ? scheme.error
+                        : tokens.warning)
+                    .withValues(alpha: 0.45),
+                onTap: onTapDiagnostics,
+              ),
+            ],
+            const SizedBox(width: 12),
+            _StatusPill(
+              icon: Icons.keyboard_return_rounded,
+              label: tab.lineEnding,
+              tooltip: l10n.tr('files.lineEnding'),
+              onTap: onTapLineEnding,
             ),
-          ),
-        ],
+            const SizedBox(width: 6),
+            _StatusPill(
+              icon: Icons.text_fields_rounded,
+              label: tab.encoding.shortLabel,
+              tooltip: l10n.tr('files.encoding'),
+              onTap: onTapEncoding,
+            ),
+            const SizedBox(width: 6),
+            _StatusPill(
+              label: tab.language.badge,
+              tooltip: l10n.tr('languages.selector'),
+              foreground: tokens.badgeForeground,
+              background: tokens.badgeBackground,
+              borderColor: scheme.primary.withValues(alpha: 0.45),
+              onTap: onTapLanguage,
+            ),
+          ],
+        ),
       ),
     );
   }
@@ -2090,7 +2406,7 @@ class _StatusPill extends StatelessWidget {
     final bg = background ?? scheme.surfaceContainerHigh;
     final border = borderColor ?? scheme.outlineVariant;
     final pill = Container(
-      height: 24,
+      constraints: const BoxConstraints(minHeight: 24),
       padding: EdgeInsets.symmetric(horizontal: icon == null ? 8 : 6),
       decoration: BoxDecoration(
         color: bg,

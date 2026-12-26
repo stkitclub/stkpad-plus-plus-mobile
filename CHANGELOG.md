@@ -4,6 +4,19 @@ Bütün əhəmiyyətli dəyişikliklər bu faylda qeyd olunur. Format
 [Keep a Changelog](https://keepachangelog.com/) prinsipinə əsaslanır, versiya
 nömrəsi [Semantic Versioning](https://semver.org/) izləyir.
 
+## [1.2.0] — 2026-12-26
+
+Android buraxılışı 1.2.0: canlı sintaksis diaqnostikası, Problems paneli, paylaşılan `stkpad_core` və lint/dil düzəlişləri.
+
+- Versiya `1.2.0+3` (`pubspec.yaml`, `AppBrand.appVersion`, `AppBrand.buildNumber`); `CHANGELOG.md` `[1.2.0]` və sənədlər sinxron.
+- **Paylaşılan `stkpad_core` paketi**: tokenizer/language spec, formatter-lər, encoding, diff, tools və diaqnostika engine-i PC ilə ortaq saf Dart paketi kimi `packages/stkpad_core`-a çıxarıldı; tətbiq faylları nazik wrapper-lərə çevrildi. `xml 7.2.0` və `yaml 3.1.4` diaqnostika skanerləri üçün istifadə olunur (offline, yeni icazə tələb etmir).
+- **Canlı diaqnostika**: JSON, YAML, XML, HTML, JS/TS, Python, C/C++/C#/Java/PHP, CSS və SQL skanerləri; xətalar və xəbərdarlıqlar `severity`, `ruleId`, sətir/sütun, lokallaşdırılmış mesaj və quick fix ilə. 120 000 simvoldan uzun fayllar fon isolate-də yoxlanılır; yazarkən köhnə markerlər dərhal silinir, 250 ms debounce və köhnə nəticələrin ləğvi var.
+- **Problems paneli və status sətri**: mobil status sətrində `3 error · 1 warning` sayları və `Checking…`; panelə toxunmaq və ya menyudan **Problems** seçmək siyahını açır, elementə toxunmaq kursoru ora aparır, **Fix** düzəlişi tətbiq edir (undo ilə geri qaytarılır). `F8` / `Shift+F8` problemlər arasında keçir, command palette-də **Problems** əmri var.
+- **Lint parametri**: **Settings → Live syntax checking** (`stkpad_lint_enabled`, default aktiv).
+- **Sintaksis rəngləmə düzəlişləri**: JSON yalnız ikiqat dırnaqlı stringlər, CSS `#footer` selektor/operator ayrımı, C-family preprocessor, C# verbatim/interpolated/raw stringlər, C++ raw stringlər, Java/C# text block-lar, PHP `<?php` adaları, Python üçqat stringlər və s.
+- **Lokalizasiya**: 4 dildə (`az`, `tr`, `en`, `ru`) 383 açar, tam parity və placeholder uyğunluğu; diaqnostika/panel/parametrlər/qısayollar tərcümə olunub.
+- **Testlər**: 204 test — 67 `stkpad_core` diaqnostika testi (fuzz, 10 MB fayl, 100k mötərizə, BOM/CRLF), yeni tokenizer rəngləmə testləri, diaqnostika UI/panel/quick-fix/F8 testləri və lint parametri testi.
+
 ## [1.1.0] — 2026-12-25
 
 Android üçün 1.1 buraxılışı — edge-to-edge düzen, brend yenilənməsi, custom
