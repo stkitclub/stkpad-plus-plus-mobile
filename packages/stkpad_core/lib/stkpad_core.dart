@@ -7,6 +7,7 @@ library;
 export 'diagnostics/diagnostic.dart';
 export 'diagnostics/diagnostics_engine.dart';
 export 'diff/line_diff.dart';
+export 'editing/editing_ops.dart';
 export 'encoding/text_encodings.dart';
 export 'formatters/code_formatters.dart';
 export 'syntax/language_spec.dart';
