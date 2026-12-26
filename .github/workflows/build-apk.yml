@@ -203,10 +203,17 @@ jobs:
           Flutter debug keystore because no production keystore is stored in CI.
           Install it by allowing installation from unknown sources; for production
           store publishing a private upload keystore is required."
-          gh release create "${TAG}" \
-            dist/STKPad++-Mobile-release.apk \
-            dist/SHA256SUMS.txt \
-            --title "${TITLE}" \
-            --notes "${NOTES}" \
-            --latest
+          if gh release view "${TAG}" >/dev/null 2>&1; then
+            gh release upload "${TAG}" dist/STKPad++-Mobile-release.apk dist/SHA256SUMS.txt --clobber
+            # A release left as a draft by an earlier interrupted run must be
+            # published, otherwise it stays invisible on the Releases page.
+            gh release edit "${TAG}" --draft=false --latest
+          else
+            gh release create "${TAG}" \
+              dist/STKPad++-Mobile-release.apk \
+              dist/SHA256SUMS.txt \
+              --title "${TITLE}" \
+              --notes "${NOTES}" \
+              --latest
+          fi
           gh release view "${TAG}" --json url,assets --jq '{url: .url, assets: [.assets[].name]}'
