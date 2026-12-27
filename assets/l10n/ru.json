@@ -233,7 +233,13 @@
     "openWithFailed": "Не удалось обновить сопоставления файлов Windows",
     "openWithDone": "Интеграция файлов Windows обновлена",
     "lintChecking": "Проверять синтаксис при вводе",
-    "lintCheckingSubtitle": "Ошибки и предупреждения в реальном времени для поддерживаемых языков"
+    "lintCheckingSubtitle": "Ошибки и предупреждения в реальном времени для поддерживаемых языков",
+    "formatOnSave": "Форматировать при сохранении",
+    "formatOnSaveSubtitle": "Автоматически форматировать файлы JSON, HTML, XML и SQL при сохранении",
+    "defaultLineEnding": "Конец строки по умолчанию",
+    "defaultEncoding": "Кодировка по умолчанию",
+    "lineEndingLf": "LF (Unix, \\n)",
+    "lineEndingCrlf": "CRLF (Windows, \\r\\n)"
   },
   "toolbar": {
     "customize": "Настроить панель",

@@ -81,7 +81,7 @@ Then add the signing config to `android/app/build.gradle.kts` (or `build.gradle`
 - [ ] `PRIVACY.md`, `SECURITY.md`, `CONTRIBUTING.md`, `CODE_OF_CONDUCT.md`, `LICENSE` present and current (`test/release/release_docs_test.dart` enforces presence/version)
 - [ ] `dart format --output=none --set-exit-if-changed lib` (or `flutter format`)
 - [ ] `flutter analyze --no-pub` is clean
-- [ ] `flutter test --no-pub` passes (218 unit + widget + release tests)
+- [ ] `flutter test --no-pub` passes (230 unit + widget + release tests)
 - [ ] CI workflow is green and `STKPad++-Mobile-Release-APK` artifact downloads
 - [ ] Tag pushed (`git tag v1.0.0 && git push origin v1.0.0`) so the **Releases** page shows the APK + `SHA256SUMS.txt`
 - [ ] Smoke-test on a physical Android device: launch, open file, edit, save, import/export, preview, settings/locale switch

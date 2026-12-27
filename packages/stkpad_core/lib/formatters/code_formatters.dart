@@ -820,3 +820,43 @@ class BracketDiagnostics {
     return null;
   }
 }
+
+/// Chooses the right formatter for a document when "Format on save" is on.
+///
+/// Returns the formatted text only when it is valid and actually changes the
+/// document; otherwise returns `null` so saving never fails or corrupts a file
+/// because of a formatting problem.
+class SaveFormatter {
+  SaveFormatter._();
+
+  static String? format(
+    String content,
+    CodeLanguage language, {
+    int indentSize = 2,
+  }) {
+    final String formatted;
+    switch (language) {
+      case CodeLanguage.json:
+        final result = JsonTools.prettyPrint(content, indentSize: indentSize);
+        if (!result.isOk) return null;
+        formatted = result.output!;
+      case CodeLanguage.html:
+        formatted = MarkupFormatter.format(
+          content,
+          indentSize: indentSize,
+          isHtml: true,
+        );
+      case CodeLanguage.xml:
+        formatted = MarkupFormatter.format(
+          content,
+          indentSize: indentSize,
+          isHtml: false,
+        );
+      case CodeLanguage.sql:
+        formatted = SqlFormatter.format(content);
+      default:
+        return null;
+    }
+    return formatted == content ? null : formatted;
+  }
+}

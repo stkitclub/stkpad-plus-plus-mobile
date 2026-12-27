@@ -233,7 +233,13 @@
     "openWithFailed": "Could not update Windows file associations",
     "openWithDone": "Windows file integration updated",
     "lintChecking": "Check syntax while typing",
-    "lintCheckingSubtitle": "Live errors and warnings for supported languages"
+    "lintCheckingSubtitle": "Live errors and warnings for supported languages",
+    "formatOnSave": "Format on save",
+    "formatOnSaveSubtitle": "Automatically format JSON, HTML, XML and SQL files when saving",
+    "defaultLineEnding": "Default line ending",
+    "defaultEncoding": "Default encoding",
+    "lineEndingLf": "LF (Unix, \\n)",
+    "lineEndingCrlf": "CRLF (Windows, \\r\\n)"
   },
   "toolbar": {
     "customize": "Customize toolbar",

@@ -233,7 +233,13 @@
     "openWithFailed": "Windows fayl assosiasiyaları yenilənə bilmədi",
     "openWithDone": "Windows fayl inteqrasiyası yeniləndi",
     "lintChecking": "Yazarkən sintaksisi yoxla",
-    "lintCheckingSubtitle": "Dəstəklənən dillər üçün canlı xətalar və xəbərdarlıqlar"
+    "lintCheckingSubtitle": "Dəstəklənən dillər üçün canlı xətalar və xəbərdarlıqlar",
+    "formatOnSave": "Saxlama zamanı formatla",
+    "formatOnSaveSubtitle": "JSON, HTML, XML və SQL faylları saxlanarkən avtomatik formatlanır",
+    "defaultLineEnding": "Standart sətir sonluğu",
+    "defaultEncoding": "Standart kodlaşdırma",
+    "lineEndingLf": "LF (Unix, \\n)",
+    "lineEndingCrlf": "CRLF (Windows, \\r\\n)"
   },
   "toolbar": {
     "customize": "Paneli fərdiləşdir",

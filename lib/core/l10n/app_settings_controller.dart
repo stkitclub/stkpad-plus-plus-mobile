@@ -3,6 +3,7 @@ import 'dart:convert';
 import 'package:material_ui/material_ui.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import '../constants/app_brand.dart';
+import '../encoding/text_encodings.dart';
 import '../models/toolbar_custom_symbol.dart';
 import '../theme/app_themes.dart';
 
@@ -30,8 +31,12 @@ class AppSettingsController extends ChangeNotifier {
   static const String _prefToolbarSymbolsKey = 'stkpad_toolbar_symbols';
   static const String _prefCustomSymbolsKey = 'stkpad_custom_toolbar_symbols';
   static const String _prefLintEnabledKey = 'stkpad_lint_enabled';
+  static const String _prefFormatOnSaveKey = 'stkpad_format_on_save';
+  static const String _prefDefaultLineEndingKey = 'stkpad_default_line_ending';
+  static const String _prefDefaultEncodingKey = 'stkpad_default_encoding';
 
   static const List<int> allowedTabSizes = [2, 4, 8];
+  static const List<String> allowedLineEndings = ['LF', 'CRLF'];
 
   static const List<String> defaultToolbarSymbols = [
     '{', '}', '[', ']', '(', ')', '<', '>', '=', ';', ':', "'", '"', '/', '\\', '|', '&',
@@ -51,6 +56,9 @@ class AppSettingsController extends ChangeNotifier {
   bool _restoreSession = true;
   bool _showKeyboardToolbar = true;
   bool _lintEnabled = true;
+  bool _formatOnSave = false;
+  String _defaultLineEnding = 'LF';
+  AppEncoding _defaultEncoding = AppEncoding.utf8;
   List<String> _toolbarSymbols = List<String>.from(defaultToolbarSymbols);
   List<ToolbarCustomSymbol> _customSymbols = [];
   Timer? _fontPersistTimer;
@@ -70,6 +78,9 @@ class AppSettingsController extends ChangeNotifier {
   bool get restoreSession => _restoreSession;
   bool get showKeyboardToolbar => _showKeyboardToolbar;
   bool get lintEnabled => _lintEnabled;
+  bool get formatOnSave => _formatOnSave;
+  String get defaultLineEnding => _defaultLineEnding;
+  AppEncoding get defaultEncoding => _defaultEncoding;
   List<String> get toolbarSymbols => List.unmodifiable(_toolbarSymbols);
   List<ToolbarCustomSymbol> get customSymbols =>
       List.unmodifiable(_customSymbols);
@@ -176,6 +187,16 @@ class AppSettingsController extends ChangeNotifier {
       _restoreSession = prefs.getBool(_prefRestoreSessionKey) ?? true;
       _showKeyboardToolbar = prefs.getBool(_prefShowToolbarKey) ?? true;
       _lintEnabled = prefs.getBool(_prefLintEnabledKey) ?? true;
+      _formatOnSave = prefs.getBool(_prefFormatOnSaveKey) ?? false;
+      final savedEnding = prefs.getString(_prefDefaultLineEndingKey);
+      _defaultLineEnding = allowedLineEndings.contains(savedEnding)
+          ? savedEnding!
+          : 'LF';
+      final savedEncoding = prefs.getString(_prefDefaultEncodingKey);
+      _defaultEncoding = AppEncoding.values.firstWhere(
+        (e) => e.key == savedEncoding,
+        orElse: () => AppEncoding.utf8,
+      );
       final savedSyms = prefs.getStringList(_prefToolbarSymbolsKey);
       if (savedSyms != null && savedSyms.isNotEmpty) {
         _toolbarSymbols = List<String>.from(savedSyms);
@@ -329,6 +350,33 @@ class AppSettingsController extends ChangeNotifier {
     notifyListeners();
     final prefs = await SharedPreferences.getInstance();
     await prefs.setBool(_prefLintEnabledKey, value);
+  }
+
+  Future<void> setFormatOnSave(bool value) async {
+    if (_formatOnSave == value) return;
+    _formatOnSave = value;
+    notifyListeners();
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setBool(_prefFormatOnSaveKey, value);
+  }
+
+  Future<void> setDefaultLineEnding(String value) async {
+    if (!allowedLineEndings.contains(value) ||
+        _defaultLineEnding == value) {
+      return;
+    }
+    _defaultLineEnding = value;
+    notifyListeners();
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setString(_prefDefaultLineEndingKey, value);
+  }
+
+  Future<void> setDefaultEncoding(AppEncoding value) async {
+    if (_defaultEncoding == value) return;
+    _defaultEncoding = value;
+    notifyListeners();
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setString(_prefDefaultEncodingKey, value.key);
   }
 
   Future<void> setToolbarSymbols(List<String> symbols) async {

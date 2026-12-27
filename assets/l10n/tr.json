@@ -233,7 +233,13 @@
     "openWithFailed": "Windows dosya ilişkilendirmeleri güncellenemedi",
     "openWithDone": "Windows dosya entegrasyonu güncellendi",
     "lintChecking": "Yazarkən sözdizimini denetle",
-    "lintCheckingSubtitle": "Desteklenen diller için canlı hatalar ve uyarılar"
+    "lintCheckingSubtitle": "Desteklenen diller için canlı hatalar ve uyarılar",
+    "formatOnSave": "Kaydederken biçimlendir",
+    "formatOnSaveSubtitle": "JSON, HTML, XML ve SQL dosyaları kaydedilirken otomatik biçimlendirilir",
+    "defaultLineEnding": "Varsayılan satır sonu",
+    "defaultEncoding": "Varsayılan kodlama",
+    "lineEndingLf": "LF (Unix, \\n)",
+    "lineEndingCrlf": "CRLF (Windows, \\r\\n)"
   },
   "toolbar": {
     "customize": "Araç çubuğunu özelleştir",

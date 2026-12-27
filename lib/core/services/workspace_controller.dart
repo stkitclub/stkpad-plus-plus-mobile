@@ -8,6 +8,8 @@ import 'package:path_provider/path_provider.dart';
 import 'package:share_plus/share_plus.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import '../encoding/text_encodings.dart';
+import '../formatters/code_formatters.dart';
+import '../l10n/app_settings_controller.dart';
 import '../models/editor_tab.dart';
 import '../syntax/language_spec.dart';
 import '../tools/path_utils.dart';
@@ -15,11 +17,14 @@ import 'saf_bridge.dart';
 
 /// Manages the multi-tab workspace, file I/O (local + SAF), encodings, and session persistence.
 class WorkspaceController extends ChangeNotifier {
-  WorkspaceController({SafBridge? bridge})
+  WorkspaceController({SafBridge? bridge, this.settings})
       : bridge = bridge ?? const SafBridge();
 
   /// Platform bridge for Android SAF documents and storage permissions.
   final SafBridge bridge;
+
+  /// Optional app settings used for new-file defaults and format-on-save.
+  final AppSettingsController? settings;
 
   /// True when [location] is an Android Storage Access Framework URI.
   static bool isDocumentUri(String? location) =>
@@ -213,7 +218,7 @@ if __name__ == "__main__":
     String? title,
     String content = '',
     CodeLanguage language = CodeLanguage.plainText,
-    AppEncoding encoding = AppEncoding.utf8,
+    AppEncoding? encoding,
     String? filePath,
     String? documentUri,
     String? lineEnding,
@@ -226,18 +231,19 @@ if __name__ == "__main__":
         name = 'untitled_${_untitledCounter++}.${language.defaultExtension}';
       } while (tabs.any((t) => t.title == name));
     }
+    final resolvedEncoding = encoding ?? settings?.defaultEncoding ?? AppEncoding.utf8;
     final tab = EditorTab(
       id: _nextId(),
       title: name,
       initialContent: content,
       filePath: filePath,
       documentUri: documentUri,
-      encoding: encoding,
+      encoding: resolvedEncoding,
       language: language == CodeLanguage.plainText &&
               (filePath != null || documentUri != null)
           ? CodeLanguageX.detectFromFileName(name)
           : language,
-      lineEnding: lineEnding ?? EditorTab.detectLineEnding(content),
+      lineEnding: lineEnding ?? settings?.defaultLineEnding ?? 'LF',
     );
     tabs.add(tab);
     activeIndex = tabs.length - 1;
@@ -563,6 +569,7 @@ if __name__ == "__main__":
   ///   user chooses the destination instead of the app picking its own folder.
   Future<bool> saveTab(EditorTab tab, {bool saveAs = false}) async {
     if (tab.isReadOnly) return false;
+    _formatBeforeSave(tab);
     final bytes = TextEncodingCodec.encode(
       _applyLineEnding(tab.content, tab.lineEnding),
       tab.encoding,
@@ -638,6 +645,24 @@ if __name__ == "__main__":
     return true;
   }
 
+  /// Formats supported languages in place before the bytes are written when
+  /// the user enabled "Format on save". Invalid documents are saved untouched.
+  void _formatBeforeSave(EditorTab tab) {
+    final cfg = settings;
+    if (cfg == null || !cfg.formatOnSave) return;
+    final formatted = SaveFormatter.format(
+      tab.content,
+      tab.language,
+      indentSize: cfg.tabSize,
+    );
+    if (formatted == null || formatted == tab.content) return;
+    final sel = tab.controller.selection;
+    final offset = sel.isValid
+        ? sel.baseOffset.clamp(0, formatted.length)
+        : 0;
+    tab.replaceText(formatted, cursorOffset: offset);
+  }
+
   Future<void> _finishSave(EditorTab tab, String location) async {
     tab.markSaved();
     await _addRecent(location);
@@ -711,6 +736,7 @@ if __name__ == "__main__":
   /// Saves the active tab as a new file via the system "Save as" dialog
   /// (with share sheet fallback on platforms without a document picker).
   Future<bool> exportViaSaf(EditorTab tab) async {
+    if (!tab.isReadOnly) _formatBeforeSave(tab);
     final bytes = TextEncodingCodec.encode(
       _applyLineEnding(tab.content, tab.lineEnding),
       tab.encoding,

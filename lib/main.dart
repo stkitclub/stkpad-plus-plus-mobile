@@ -17,7 +17,7 @@ Future<void> main() async {
   final settings = AppSettingsController();
   await settings.loadSaved();
 
-  final workspace = WorkspaceController();
+  final workspace = WorkspaceController(settings: settings);
   await workspace.initialize(restoreSession: settings.restoreSession);
 
   runApp(
