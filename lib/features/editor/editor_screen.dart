@@ -1976,6 +1976,7 @@ class _EditorScreenState extends State<EditorScreen> with WidgetsBindingObserver
       appBar: AppBar(
         titleSpacing: 10,
         title: Row(
+          mainAxisSize: MainAxisSize.min,
           children: [
             Container(
               padding: const EdgeInsets.all(2),
@@ -1990,9 +1991,13 @@ class _EditorScreenState extends State<EditorScreen> with WidgetsBindingObserver
               ),
             ),
             const SizedBox(width: 9),
-            Text(
-              l10n.tr('app.shortName'),
-              style: theme.textTheme.titleLarge?.copyWith(fontSize: 16.5),
+            Flexible(
+              child: Text(
+                l10n.tr('app.shortName'),
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: theme.textTheme.titleLarge?.copyWith(fontSize: 16.5),
+              ),
             ),
             if (wideLayout) ...[
               const SizedBox(width: 10),

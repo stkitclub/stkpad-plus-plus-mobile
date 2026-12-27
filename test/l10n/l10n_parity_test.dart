@@ -36,6 +36,32 @@ void main() {
       }
     });
 
+    test('localization files are valid UTF-8 without a BOM', () {
+      for (final lang in AppBrand.supportedLocales) {
+        final bytes = File('assets/l10n/$lang.json').readAsBytesSync();
+        final hasBom = bytes.length >= 3 &&
+            bytes[0] == 0xEF &&
+            bytes[1] == 0xBB &&
+            bytes[2] == 0xBF;
+        expect(hasBom, isFalse, reason: '$lang.json starts with a UTF-8 BOM');
+        expect(
+          () => utf8.decode(bytes),
+          returnsNormally,
+          reason: '$lang.json is not valid UTF-8',
+        );
+      }
+    });
+
+    test('every supported locale has exactly one localization file', () {
+      final files = Directory('assets/l10n')
+          .listSync()
+          .whereType<File>()
+          .where((f) => f.path.endsWith('.json'))
+          .map((f) => f.uri.pathSegments.last.replaceAll('.json', ''))
+          .toSet();
+      expect(files, AppBrand.supportedLocales.toSet());
+    });
+
     test('all four locales have identical keys and non-empty values', () {
       final english = locales['en']!;
       expect(english, isNotEmpty);
@@ -90,6 +116,21 @@ void main() {
         expect(englishKeys, contains('encodings.$enc'));
       }
     });
+
+    test('brand strings are platform-neutral and never say Mobile', () {
+      final mobileWord = RegExp(r'mobile|mobil|мобил', caseSensitive: false);
+      for (final lang in AppBrand.supportedLocales) {
+        final map = locales[lang]!;
+        expect(map['app.name'], 'STKPad++', reason: lang);
+        for (final entry in map.entries) {
+          expect(
+            mobileWord.hasMatch(entry.value),
+            isFalse,
+            reason: '$lang/${entry.key} still mentions mobile: ${entry.value}',
+          );
+        }
+      }
+    });
   });
 
   group('CodeSnippets', () {
@@ -109,6 +150,16 @@ void main() {
       final decoded = json.decode(template) as Map<String, dynamic>;
       expect(decoded['app'], 'STKPad++');
       expect(decoded['version'], AppBrand.appVersion);
+    });
+
+    test('no starter template carries the old Mobile brand', () {
+      for (final lang in CodeLanguage.values) {
+        expect(
+          CodeSnippets.templateFor(lang).toLowerCase(),
+          isNot(contains('mobile')),
+          reason: lang.name,
+        );
+      }
     });
 
     test('brand metadata is internally consistent', () {

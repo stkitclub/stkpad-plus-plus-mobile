@@ -37,3 +37,9 @@ This audit covers all **415 localization keys** across `assets/l10n/en.json`, `a
 | **Case-sensitive** (`ru`) | *Чувствительность к случаю* | **Учитывать регистр** | Avoids false friend *случай*; exact standard IDE label. |
 | **Whole word** (`tr`) | *Bütün kelime* | **Tam sözcük** | Exact Notepad++ Turkish label. |
 | **Whole word** (`ru`) | *Целое слово* | **Слово целиком** | Exact VS Code / Notepad++ Russian label. |
+
+## Responsive & Locale Matrix Coverage
+- `test/widget/responsive_locale_matrix_test.dart` renders the editor and the settings screen across all four locales (`az`, `tr`, `en`, `ru`), three viewports (`360x800`, `800x1280`, `1280x800`) and text scales `1.0`, `1.5`, `2.0` (40 widget tests).
+- Every combination must lay out without RenderFlex overflow or Flutter exceptions; the editor app menu must open cleanly and the settings list must scroll to its last tile.
+- A narrow desktop window revealed an overflowing editor app-bar title; the title row is now flexible and ellipsizes instead of overflowing.
+- `test/l10n/l10n_parity_test.dart` also verifies that the JSON files are valid UTF-8 without a BOM and that `AppBrand.supportedLocales` matches the files in `assets/l10n/`.

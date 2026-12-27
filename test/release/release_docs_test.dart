@@ -168,12 +168,12 @@ void main() {
 
     test('README and DISTRIBUTION document the release checks', () {
       final readme = _read('README.md');
-      expect(readme, contains('241 test'));
+      expect(readme, contains('285 test'));
       expect(readme, contains('Versiya'));
       final distribution = _read('DISTRIBUTION.md');
       expect(distribution, contains('1.2.0+3'));
       expect(distribution, contains('THIRD_PARTY_NOTICES.md'));
-      expect(distribution, contains('241 unit + widget + release tests'));
+      expect(distribution, contains('285 unit + widget + release tests'));
     });
   });
 }

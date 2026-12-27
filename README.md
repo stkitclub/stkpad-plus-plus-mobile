@@ -48,7 +48,7 @@ Layihə artıq `stkpad-src.zip` daxilində deyil: bütün mənbə kodu birbaşa 
 ```bash
 flutter pub get
 flutter analyze --no-pub   # No issues found!
-flutter test --no-pub      # 241 test: unit + widget + release hüquqi yoxlamaları
+flutter test --no-pub      # 285 test: unit + widget + release hüquqi yoxlamaları
 ```
 
 Testlər `test/` qovluğundadır: `DevUtils`, `PathUtils`, `SearchReplacer`, `TextEncodingCodec`, formatter-lər (`JsonTools`, `MarkupFormatter`, `SqlFormatter`, `BracketDiagnostics`), sintaksis tokenizer/highlighter (`test/syntax/syntax_tokenizer_test.dart`), `EditorTab`, `line_diff`, `WorkspaceController`, `AppSettingsController`, SAF sənəd/icazə axını (`test/services/saf_document_test.dart`), lokalizasiya parity-si və tam tətbiq smoke widget testi. CI workflow-u (`build-apk.yml`) APK build-dən əvvəl `flutter analyze` və `flutter test` işlədir.
@@ -172,7 +172,7 @@ Tam analiz, aşkar edilmiş problemlər və onların həlli [`docs/ANALYSIS.md`]
 - Command palette format əmrləri yalnız uyğun dil üçün göstərilir; regex replace capture group və zero-width match-ləri təhlükəsiz emal edir.
 - Bütün async UI əməliyyatlarında `mounted` yoxlaması və xəta mesajları var; HTML preview canlı yenilənir və JS konsol logları məhdudlaşdırılıb.
 - Orijinal fayl yerində redaktə: SAF `content://` URI-ləri persistable icazə ilə saxlanılır, `Save` orijinal fayla yazır (app data qovluğuna kopya yoxdur); icazə dialoqu və Settings ekranı əlavə olunub.
-- `flutter analyze`: 0 issue; `flutter test`: 241 test keçir (CI-da build-dən əvvəl işləyir).
+- `flutter analyze`: 0 issue; `flutter test`: 285 test keçir (CI-da build-dən əvvəl işləyir).
 
 Hələ də yalnız real cihazda yoxlanıla bilən sahələr:
 
