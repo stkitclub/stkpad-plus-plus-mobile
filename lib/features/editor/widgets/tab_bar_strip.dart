@@ -320,7 +320,17 @@ class TabBarStrip extends StatelessWidget {
               itemBuilder: (context, index) {
                 final tab = workspace.tabs[index];
                 final active = index == workspace.activeIndex;
-                return InkWell(
+                final tabLabel = [
+                  tab.title,
+                  if (tab.isPinned) l10n.tr('tabs.pin'),
+                  if (tab.isDirty) l10n.tr('tabs.unsaved'),
+                ].join(', ');
+                return Semantics(
+                  container: true,
+                  button: true,
+                  selected: active,
+                  label: tabLabel,
+                  child: InkWell(
                   onTap: () => workspace.selectTab(index),
                   onLongPress: () => _showTabMenu(context, index),
                   onSecondaryTap: () {
@@ -357,59 +367,72 @@ class TabBarStrip extends StatelessWidget {
                                 : scheme.surfaceContainerHigh,
                             borderRadius: BorderRadius.circular(AppRadii.sm - 2),
                           ),
-                          child: Text(
-                            tab.language.badge,
-                            style: TextStyle(
-                              fontSize: 9.5,
-                              fontWeight: FontWeight.w800,
-                              letterSpacing: 0.3,
-                              color: active
-                                  ? tokens.badgeForeground
-                                  : scheme.onSurfaceVariant,
+                          child: ExcludeSemantics(
+                            child: Text(
+                              tab.language.badge,
+                              style: TextStyle(
+                                fontSize: 9.5,
+                                fontWeight: FontWeight.w800,
+                                letterSpacing: 0.3,
+                                color: active
+                                    ? tokens.badgeForeground
+                                    : scheme.onSurfaceVariant,
+                              ),
                             ),
                           ),
                         ),
                         const SizedBox(width: 6),
                         ConstrainedBox(
                           constraints: const BoxConstraints(maxWidth: 140),
-                          child: Text(
-                            tab.title,
-                            overflow: TextOverflow.ellipsis,
-                            style: TextStyle(
-                              fontSize: 12.5,
-                              fontWeight: active ? FontWeight.w700 : FontWeight.w500,
-                              color: active
-                                  ? theme.colorScheme.onSurface
-                                  : theme.textTheme.bodySmall?.color,
+                          child: ExcludeSemantics(
+                            child: Text(
+                              tab.title,
+                              overflow: TextOverflow.ellipsis,
+                              style: TextStyle(
+                                fontSize: 12.5,
+                                fontWeight: active ? FontWeight.w700 : FontWeight.w500,
+                                color: active
+                                    ? theme.colorScheme.onSurface
+                                    : theme.textTheme.bodySmall?.color,
+                              ),
                             ),
                           ),
                         ),
                         if (tab.isDirty) ...[
                           const SizedBox(width: 5),
-                          Tooltip(
-                            message: l10n.tr('tabs.unsaved'),
-                            child: Container(
-                              width: 7,
-                              height: 7,
-                              decoration: BoxDecoration(
-                                color: scheme.secondary,
-                                shape: BoxShape.circle,
+                          ExcludeSemantics(
+                            child: Tooltip(
+                              message: l10n.tr('tabs.unsaved'),
+                              child: Container(
+                                width: 7,
+                                height: 7,
+                                decoration: BoxDecoration(
+                                  color: scheme.secondary,
+                                  shape: BoxShape.circle,
+                                ),
                               ),
                             ),
                           ),
                         ],
                         const SizedBox(width: 4),
-                        GestureDetector(
-                          onTap: () => _confirmClose(context, index, tab),
-                          child: Icon(
-                            Icons.close_rounded,
-                            size: 15,
-                            color: theme.textTheme.bodySmall?.color,
+                        Semantics(
+                          container: true,
+                          button: true,
+                          excludeSemantics: true,
+                          label: '${l10n.tr('tabs.close')} ${tab.title}',
+                          child: GestureDetector(
+                            onTap: () => _confirmClose(context, index, tab),
+                            child: Icon(
+                              Icons.close_rounded,
+                              size: 15,
+                              color: theme.textTheme.bodySmall?.color,
+                            ),
                           ),
                         ),
                       ],
                     ),
                   ),
+                ),
                 );
               },
             ),

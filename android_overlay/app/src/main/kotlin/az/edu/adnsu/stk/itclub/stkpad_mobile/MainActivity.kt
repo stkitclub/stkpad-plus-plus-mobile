@@ -33,12 +33,14 @@ class MainActivity : FlutterActivity() {
         private const val REQ_OPEN_DOCUMENT = 4101
         private const val REQ_CREATE_DOCUMENT = 4102
         private const val REQ_LEGACY_PERMISSION = 4103
+        private const val REQ_OPEN_TREE = 4104
     }
 
     private var pendingOpen: MethodChannel.Result? = null
     private var pendingCreate: MethodChannel.Result? = null
     private var pendingCreateBytes: ByteArray? = null
     private var pendingLegacy: MethodChannel.Result? = null
+    private var pendingTree: MethodChannel.Result? = null
     private var channel: MethodChannel? = null
     private val pendingIncoming = mutableListOf<Map<String, Any?>>()
 
@@ -195,6 +197,20 @@ class MainActivity : FlutterActivity() {
                     result.success(renamed?.toString())
                 }
             }
+            "openDocumentTree" -> launchOpenDocumentTree(result)
+            "listTreeChildren" -> {
+                val uri = call.argument<String>("uri")
+                val parentId = call.argument<String>("parentId")
+                if (uri == null) {
+                    result.error("bad_args", "Missing uri", null)
+                } else {
+                    try {
+                        result.success(listTreeChildren(Uri.parse(uri), parentId))
+                    } catch (e: Exception) {
+                        result.error("tree_failed", e.message, null)
+                    }
+                }
+            }
             "storageStatus" -> result.success(storageStatus())
             "requestLegacyPermission" -> requestLegacy(result)
             "openAllFilesAccessSettings" -> result.success(openAllFilesSettings())
@@ -261,6 +277,69 @@ class MainActivity : FlutterActivity() {
         }
     }
 
+    // SAF folder tree: the user picks a directory once, then Dart can expand
+    // its children lazily through listTreeChildren without any broad storage
+    // permission. The persisted tree grant covers every document below it.
+    private fun launchOpenDocumentTree(result: MethodChannel.Result) {
+        if (pendingTree != null) {
+            result.error("busy", "Folder picker already open", null)
+            return
+        }
+        pendingTree = result
+        val intent = Intent(Intent.ACTION_OPEN_DOCUMENT_TREE).apply {
+            addFlags(
+                Intent.FLAG_GRANT_READ_URI_PERMISSION or
+                    Intent.FLAG_GRANT_WRITE_URI_PERMISSION or
+                    Intent.FLAG_GRANT_PERSISTABLE_URI_PERMISSION or
+                    Intent.FLAG_GRANT_PREFIX_URI_PERMISSION
+            )
+        }
+        try {
+            startActivityForResult(intent, REQ_OPEN_TREE)
+        } catch (e: Exception) {
+            pendingTree = null
+            result.error("tree_failed", e.message, null)
+        }
+    }
+
+    private fun listTreeChildren(treeUri: Uri, parentId: String?): List<Map<String, Any?>> {
+        val parent = if (parentId.isNullOrEmpty()) {
+            DocumentsContract.getTreeDocumentId(treeUri)
+        } else {
+            parentId
+        }
+        val childrenUri = DocumentsContract.buildChildDocumentsUriUsingTree(treeUri, parent)
+        val out = mutableListOf<Map<String, Any?>>()
+        contentResolver.query(
+            childrenUri,
+            arrayOf(
+                DocumentsContract.Document.COLUMN_DOCUMENT_ID,
+                DocumentsContract.Document.COLUMN_DISPLAY_NAME,
+                DocumentsContract.Document.COLUMN_MIME_TYPE
+            ),
+            null,
+            null,
+            null
+        )?.use { cursor ->
+            while (cursor.moveToNext()) {
+                val docId = cursor.getString(0) ?: continue
+                val name = cursor.getString(1) ?: docId
+                val mime = cursor.getString(2) ?: ""
+                out.add(
+                    mapOf(
+                        "uri" to DocumentsContract.buildDocumentUriUsingTree(treeUri, docId).toString(),
+                        "documentId" to docId,
+                        "name" to name,
+                        "mimeType" to mime,
+                        "isDirectory" to (mime == DocumentsContract.Document.MIME_TYPE_DIR)
+                    )
+                )
+            }
+        }
+        out.sortWith(compareBy(String.CASE_INSENSITIVE_ORDER) { it["name"] as String })
+        return out
+    }
+
     override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
         super.onActivityResult(requestCode, resultCode, data)
         val uri = if (resultCode == Activity.RESULT_OK) data?.data else null
@@ -278,6 +357,26 @@ class MainActivity : FlutterActivity() {
                     result.success(documentMap(uri))
                 } catch (e: Exception) {
                     result.error("open_failed", e.message, null)
+                }
+            }
+            REQ_OPEN_TREE -> {
+                val result = pendingTree
+                pendingTree = null
+                if (result == null) return
+                if (uri == null) {
+                    result.success(null)
+                    return
+                }
+                try {
+                    persistPermission(uri)
+                    result.success(
+                        mapOf(
+                            "uri" to uri.toString(),
+                            "name" to (displayName(uri) ?: uri.lastPathSegment ?: "folder")
+                        )
+                    )
+                } catch (e: Exception) {
+                    result.error("tree_failed", e.message, null)
                 }
             }
             REQ_CREATE_DOCUMENT -> {

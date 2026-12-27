@@ -96,7 +96,8 @@
     "moveLineDown": "Satırı aşağı taşı",
     "bookmark": "Satıra yer imi ekle",
     "nextBookmark": "Sonraki yer imi",
-    "previousBookmark": "Önceki yer imi"
+    "previousBookmark": "Önceki yer imi",
+    "unsavedExitTitle": "Kaydedilmemiş değişiklikler"
   },
   "search": {
     "title": "Bul ve Değiştir",
@@ -153,7 +154,11 @@
     "externalChangeTitle": "Dosya diskte değişti",
     "externalChangeBody": "\"{name}\" dosyası STKPad++ dışında değiştirildi. Sizin sürümünüzle üzerine yazılsın mı, yoksa diskteki sürüm mü yeniden yüklensin?",
     "overwrite": "Üzerine yaz",
-    "reloadFromDisk": "Diskten yeniden yükle"
+    "reloadFromDisk": "Diskten yeniden yükle",
+    "pickFolder": "Klasör seç",
+    "deviceFolders": "Cihaz klasörleri",
+    "refresh": "Yenile",
+    "folder": "Klasör"
   },
   "encodings": {
     "utf8": "UTF-8",

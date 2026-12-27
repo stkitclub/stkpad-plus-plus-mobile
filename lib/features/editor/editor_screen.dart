@@ -22,6 +22,7 @@ import '../devtools/dev_tools_sheet.dart';
 import '../diff/diff_screen.dart';
 import '../palette/command_palette_sheet.dart';
 import '../files/file_browser_screen.dart';
+import '../files/saf_tree_screen.dart';
 import '../permissions/storage_permissions_screen.dart';
 import '../preview/preview_screen.dart';
 import '../search/find_replace_sheet.dart';
@@ -145,6 +146,55 @@ class _EditorScreenState extends State<EditorScreen> with WidgetsBindingObserver
       // drain them when the activity resumes.
       context.read<WorkspaceController>().consumeIncomingDocuments();
     }
+  }
+
+  /// Back / predictive-back handling. When nothing is dirty the route can pop
+  /// normally (so Android 13+ predictive back animations run). With unsaved
+  /// tabs the system back gesture is intercepted and the user chooses between
+  /// saving all, discarding, or staying.
+  Future<void> _confirmExitWithUnsaved(WorkspaceController ws) async {
+    final l10n = AppLocalizations.of(context);
+    final dirty = ws.tabs.where((t) => t.isDirty).toList();
+    if (dirty.isEmpty) {
+      await SystemNavigator.pop();
+      return;
+    }
+    final choice = await showDialog<String>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: Text(l10n.tr('editor.unsavedExitTitle')),
+        content: Text(l10n.tr('files.unsavedPrompt')),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(ctx, 'cancel'),
+            child: Text(l10n.tr('common.cancel')),
+          ),
+          TextButton(
+            onPressed: () => Navigator.pop(ctx, 'discard'),
+            child: Text(l10n.tr('common.discard')),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.pop(ctx, 'save'),
+            child: Text(l10n.tr('files.saveAll')),
+          ),
+        ],
+      ),
+    );
+    if (!mounted || choice == null || choice == 'cancel') return;
+    if (choice == 'save') {
+      try {
+        await ws.saveAllTabs();
+      } catch (e) {
+        if (mounted) {
+          _showSnack('${l10n.tr('common.error')}: $e', isError: true);
+        }
+        return;
+      }
+      if (!mounted) return;
+      // A cancelled "Save as" leaves the tab dirty: stay in the editor.
+      if (ws.tabs.any((t) => t.isDirty)) return;
+    }
+    await SystemNavigator.pop();
   }
 
   @override
@@ -1966,13 +2016,24 @@ class _EditorScreenState extends State<EditorScreen> with WidgetsBindingObserver
     final curCol =
         (lastNl == -1 ? beforeCursor.length : beforeCursor.length - lastNl - 1) + 1;
 
-    final wideLayout = MediaQuery.sizeOf(context).width >= 640;
+    final viewportWidth = MediaQuery.sizeOf(context).width;
+    final wideLayout = viewportWidth >= 640;
+    // Tablets / foldables and landscape large phones get a permanent workspace
+    // explorer beside the editor instead of pushing it as a separate route.
+    final twoPane = viewportWidth >= 840;
+    final hasUnsavedTabs = ws.tabs.any((t) => t.isDirty);
 
     return CallbackShortcuts(
       bindings: _shortcutBindings(tab, ws, settings),
       child: Focus(
         autofocus: true,
-        child: Scaffold(
+        child: PopScope(
+          canPop: !hasUnsavedTabs,
+          onPopInvokedWithResult: (didPop, result) {
+            if (didPop) return;
+            _confirmExitWithUnsaved(ws);
+          },
+          child: Scaffold(
       appBar: AppBar(
         titleSpacing: 10,
         title: Row(
@@ -2068,6 +2129,13 @@ class _EditorScreenState extends State<EditorScreen> with WidgetsBindingObserver
                   } catch (e) {
                     _showSnack('${l10n.tr('common.error')}: $e', isError: true);
                   }
+                  break;
+                case 'deviceFolders':
+                  Navigator.of(context).push(
+                    MaterialPageRoute(
+                      builder: (_) => SafTreeScreen(workspace: ws),
+                    ),
+                  );
                   break;
                 case 'exportSaf':
                   try {
@@ -2206,6 +2274,10 @@ class _EditorScreenState extends State<EditorScreen> with WidgetsBindingObserver
             },
             itemBuilder: (_) => [
               PopupMenuItem(value: 'importSaf', child: Text(l10n.tr('files.importSaf'))),
+              PopupMenuItem(
+                value: 'deviceFolders',
+                child: Text(l10n.tr('files.deviceFolders')),
+              ),
               PopupMenuItem(value: 'exportSaf', child: Text(l10n.tr('files.exportSaf'))),
               PopupMenuItem(value: 'saveAll', child: Text(l10n.tr('files.saveAll'))),
               PopupMenuItem(value: 'snippet', child: Text(l10n.tr('phase3.insertSnippet'))),
@@ -2286,7 +2358,11 @@ class _EditorScreenState extends State<EditorScreen> with WidgetsBindingObserver
       ),
       body: SafeArea(
         top: false,
-        child: Column(
+        child: Row(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Expanded(
+              child: Column(
         children: [
           TabBarStrip(
             workspace: ws,
@@ -2433,8 +2509,19 @@ class _EditorScreenState extends State<EditorScreen> with WidgetsBindingObserver
             onTapStats: () => _showFileStats(tab),
           ),
         ],
+              ),
+            ),
+            if (twoPane) ...[
+              const VerticalDivider(width: 1),
+              SizedBox(
+                width: 320,
+                child: FileBrowserScreen(workspace: ws, embedded: true),
+              ),
+            ],
+          ],
+        ),
       ),
-      ),
+          ),
         ),
       ),
     );
@@ -2447,6 +2534,7 @@ class _EditorScreenState extends State<EditorScreen> with WidgetsBindingObserver
     required TextStyle monoStyle,
     required String placeholder,
   }) {
+    final l10n = AppLocalizations.of(context);
     final field = TextField(
       controller: tab.controller,
       focusNode: _editorFocus,
@@ -2469,8 +2557,13 @@ class _EditorScreenState extends State<EditorScreen> with WidgetsBindingObserver
       ),
       onChanged: (val) => _handleTextChanged(val, tab, ws, settings),
     );
+    // TalkBack announces the editor as "Edit: <file>" before reading content.
+    final labelled = Semantics(
+      label: '${l10n.tr('editor.editAction')}: ${tab.title}',
+      child: field,
+    );
 
-    if (settings.wordWrap) return field;
+    if (settings.wordWrap) return labelled;
 
     final maxLineChars = tab.content
         .split('\n')
@@ -2490,7 +2583,7 @@ class _EditorScreenState extends State<EditorScreen> with WidgetsBindingObserver
             child: SizedBox(
               width: width,
               height: constraints.maxHeight.isFinite ? constraints.maxHeight : null,
-              child: field,
+              child: labelled,
             ),
           ),
         );
@@ -2718,7 +2811,21 @@ class _StatusPill extends StatelessWidget {
             borderRadius: BorderRadius.circular(AppRadii.sm),
             child: pill,
           );
-    return tooltip == null ? tappable : Tooltip(message: tooltip!, child: tappable);
+    final withTooltip =
+        tooltip == null ? tappable : Tooltip(message: tooltip!, child: tappable);
+    // One TalkBack node per pill: "<tooltip>: <value>" (or just the value when
+    // there is no tooltip), with the tap action kept for actionable pills.
+    final semanticsLabel = tooltip == null || tooltip == label
+        ? label
+        : '$tooltip: $label';
+    return Semantics(
+      container: true,
+      button: onTap != null,
+      label: semanticsLabel,
+      onTap: onTap,
+      excludeSemantics: true,
+      child: withTooltip,
+    );
   }
 }
 

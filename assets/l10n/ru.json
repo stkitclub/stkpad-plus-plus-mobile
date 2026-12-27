@@ -96,7 +96,8 @@
     "moveLineDown": "Переместить строку вниз",
     "bookmark": "Добавить закладку на строку",
     "nextBookmark": "Следующая закладка",
-    "previousBookmark": "Предыдущая закладка"
+    "previousBookmark": "Предыдущая закладка",
+    "unsavedExitTitle": "Несохранённые изменения"
   },
   "search": {
     "title": "Найти и заменить",
@@ -153,7 +154,11 @@
     "externalChangeTitle": "Файл изменён на диске",
     "externalChangeBody": "Файл \"{name}\" был изменён вне STKPad++. Перезаписать вашей версией или загрузить версию с диска?",
     "overwrite": "Перезаписать",
-    "reloadFromDisk": "Загрузить с диска"
+    "reloadFromDisk": "Загрузить с диска",
+    "pickFolder": "Выбрать папку",
+    "deviceFolders": "Папки устройства",
+    "refresh": "Обновить",
+    "folder": "Папка"
   },
   "encodings": {
     "utf8": "UTF-8",

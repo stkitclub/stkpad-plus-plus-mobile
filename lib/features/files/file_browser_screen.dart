@@ -4,15 +4,21 @@ import '../../core/l10n/app_localizations.dart';
 import '../../core/services/workspace_controller.dart';
 import '../../core/syntax/language_spec.dart';
 import '../../core/tools/path_utils.dart';
+import 'saf_tree_screen.dart';
 
 /// Local workspace file browser + recent files + Android SAF import.
 class FileBrowserScreen extends StatefulWidget {
   const FileBrowserScreen({
     super.key,
     required this.workspace,
+    this.embedded = false,
   });
 
   final WorkspaceController workspace;
+
+  /// When true the browser renders without its own [Scaffold]/[AppBar] so it
+  /// can live inside the tablet two-pane layout next to the editor.
+  final bool embedded;
 
   @override
   State<FileBrowserScreen> createState() => _FileBrowserScreenState();
@@ -28,6 +34,22 @@ class _FileBrowserScreenState extends State<FileBrowserScreen> {
   void initState() {
     super.initState();
     _initDir();
+  }
+
+  /// Pops the full-screen browser route after opening a file, but leaves the
+  /// embedded tablet pane open.
+  void _dismissIfPushed() {
+    if (widget.embedded) return;
+    final nav = Navigator.of(context);
+    if (nav.canPop()) nav.pop();
+  }
+
+  Future<void> _openDeviceFolders() async {
+    await Navigator.of(context).push(
+      MaterialPageRoute(
+        builder: (_) => SafTreeScreen(workspace: widget.workspace),
+      ),
+    );
   }
 
   void _showError(Object error) {
@@ -140,7 +162,7 @@ class _FileBrowserScreenState extends State<FileBrowserScreen> {
         await file.create(recursive: true);
       }
       await widget.workspace.openLocalFile(file.path);
-      if (mounted) Navigator.pop(context);
+      if (mounted) _dismissIfPushed();
     } catch (e) {
       _showError(e);
     }
@@ -243,7 +265,7 @@ class _FileBrowserScreenState extends State<FileBrowserScreen> {
       final tab = await widget.workspace.openLocalFile(entity.path);
       if (!mounted) return;
       if (tab != null) {
-        Navigator.pop(context);
+        _dismissIfPushed();
       } else {
         _showError(l10n.tr('files.notFound'));
       }
@@ -260,7 +282,7 @@ class _FileBrowserScreenState extends State<FileBrowserScreen> {
           : await widget.workspace.openLocalFile(path);
       if (!mounted) return;
       if (tab != null) {
-        Navigator.pop(context);
+        _dismissIfPushed();
       } else {
         _showError(l10n.tr('files.notFound'));
       }
@@ -341,7 +363,7 @@ class _FileBrowserScreenState extends State<FileBrowserScreen> {
     try {
       final tab = await widget.workspace.importViaSaf();
       if (tab != null && mounted) {
-        Navigator.pop(context);
+        _dismissIfPushed();
       }
     } catch (e) {
       _showError(e);
@@ -352,34 +374,35 @@ class _FileBrowserScreenState extends State<FileBrowserScreen> {
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
     final theme = Theme.of(context);
+    final scheme = theme.colorScheme;
     final canGoUp = _rootDir != null &&
         _currentDir != null &&
         _currentDir!.path != _rootDir!.path;
 
-    return Scaffold(
-      appBar: AppBar(
-        title: Text(l10n.tr('phase4.workspaceExplorer')),
-        actions: [
-          IconButton(
-            tooltip: l10n.tr('phase4.newFileHere'),
-            icon: const Icon(Icons.note_add_outlined),
-            onPressed: _createFile,
-          ),
-          IconButton(
-            tooltip: l10n.tr('files.newFolder'),
-            icon: const Icon(Icons.create_new_folder_outlined),
-            onPressed: _createFolder,
-          ),
-          IconButton(
-            tooltip: l10n.tr('files.importSaf'),
-            icon: const Icon(Icons.file_open_outlined),
-            onPressed: _importSaf,
-          ),
-        ],
+    final actions = <Widget>[
+      IconButton(
+        tooltip: l10n.tr('phase4.newFileHere'),
+        icon: const Icon(Icons.note_add_outlined),
+        onPressed: _createFile,
       ),
-      body: SafeArea(
-        top: false,
-        child: Column(
+      IconButton(
+        tooltip: l10n.tr('files.newFolder'),
+        icon: const Icon(Icons.create_new_folder_outlined),
+        onPressed: _createFolder,
+      ),
+      IconButton(
+        tooltip: l10n.tr('files.importSaf'),
+        icon: const Icon(Icons.file_open_outlined),
+        onPressed: _importSaf,
+      ),
+      IconButton(
+        tooltip: l10n.tr('files.deviceFolders'),
+        icon: const Icon(Icons.account_tree_outlined),
+        onPressed: _openDeviceFolders,
+      ),
+    ];
+
+    final content = Column(
         children: [
           Padding(
             padding: const EdgeInsets.fromLTRB(12, 8, 12, 6),
@@ -405,18 +428,35 @@ class _FileBrowserScreenState extends State<FileBrowserScreen> {
                   ),
                 ),
                 const SizedBox(width: 8),
-                FilledButton.tonalIcon(
-                  onPressed: _importSaf,
-                  icon: const Icon(Icons.folder_open_rounded, size: 17),
-                  label: Text(l10n.tr('files.importSaf')),
-                ),
+                if (widget.embedded)
+                  IconButton(
+                    tooltip: l10n.tr('files.importSaf'),
+                    icon: const Icon(Icons.folder_open_rounded),
+                    onPressed: _importSaf,
+                  )
+                else
+                  FilledButton.tonalIcon(
+                    onPressed: _importSaf,
+                    icon: const Icon(Icons.folder_open_rounded, size: 17),
+                    label: Text(l10n.tr('files.importSaf')),
+                  ),
               ],
             ),
           ),
           const Divider(),
           Expanded(
             child: _loading
-                ? const Center(child: CircularProgressIndicator())
+                ? Center(
+                    child: widget.embedded
+                        // Static busy text in the always-visible tablet pane: a
+                        // spinner here would animate forever whenever the host
+                        // filesystem is slow to answer.
+                        ? Text(
+                            l10n.tr('common.loading'),
+                            style: theme.textTheme.bodySmall,
+                          )
+                        : const CircularProgressIndicator(),
+                  )
                 : _entries.isEmpty && widget.workspace.recentPaths.isEmpty
                     ? Center(
                         child: Text(
@@ -526,7 +566,39 @@ class _FileBrowserScreenState extends State<FileBrowserScreen> {
                       ),
           ),
         ],
+      );
+
+    if (widget.embedded) {
+      return Material(
+        color: scheme.surface,
+        child: Column(
+          children: [
+            AppBar(
+              toolbarHeight: 46,
+              automaticallyImplyLeading: false,
+              titleSpacing: 12,
+              title: Text(
+                l10n.tr('phase4.workspaceExplorer'),
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: theme.textTheme.titleSmall,
+              ),
+              actions: actions,
+            ),
+            Expanded(child: content),
+          ],
+        ),
+      );
+    }
+
+    return Scaffold(
+      appBar: AppBar(
+        title: Text(l10n.tr('phase4.workspaceExplorer')),
+        actions: actions,
       ),
+      body: SafeArea(
+        top: false,
+        child: content,
       ),
     );
   }

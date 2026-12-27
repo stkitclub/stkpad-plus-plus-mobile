@@ -96,7 +96,8 @@
     "moveLineDown": "Sətri aşağı köçür",
     "bookmark": "Sətrə əlfəcin qoy",
     "nextBookmark": "Növbəti əlfəcin",
-    "previousBookmark": "Əvvəlki əlfəcin"
+    "previousBookmark": "Əvvəlki əlfəcin",
+    "unsavedExitTitle": "Yadda saxlanmamış dəyişikliklər"
   },
   "search": {
     "title": "Tap və Əvəz et",
@@ -153,7 +154,11 @@
     "externalChangeTitle": "Fayl diskdə dəyişib",
     "externalChangeBody": "\"{name}\" faylı STKPad++ xaricində dəyişdirilib. Sizin versiyanızla üzərinə yazılsın, yoxsa diskdəki versiya yenidən yüklənsin?",
     "overwrite": "Üzərinə yaz",
-    "reloadFromDisk": "Diskdən yenidən yüklə"
+    "reloadFromDisk": "Diskdən yenidən yüklə",
+    "pickFolder": "Qovluq seç",
+    "deviceFolders": "Cihaz qovluqları",
+    "refresh": "Yenilə",
+    "folder": "Qovluq"
   },
   "encodings": {
     "utf8": "UTF-8",

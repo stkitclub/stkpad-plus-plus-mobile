@@ -96,7 +96,8 @@
     "moveLineDown": "Move line down",
     "bookmark": "Bookmark line",
     "nextBookmark": "Next bookmark",
-    "previousBookmark": "Previous bookmark"
+    "previousBookmark": "Previous bookmark",
+    "unsavedExitTitle": "Unsaved changes"
   },
   "search": {
     "title": "Find & Replace",
@@ -153,7 +154,11 @@
     "externalChangeTitle": "File changed on disk",
     "externalChangeBody": "\"{name}\" was modified outside STKPad++. Overwrite it with your version or reload the version from disk?",
     "overwrite": "Overwrite",
-    "reloadFromDisk": "Reload from disk"
+    "reloadFromDisk": "Reload from disk",
+    "pickFolder": "Pick folder",
+    "deviceFolders": "Device folders",
+    "refresh": "Refresh",
+    "folder": "Folder"
   },
   "encodings": {
     "utf8": "UTF-8",

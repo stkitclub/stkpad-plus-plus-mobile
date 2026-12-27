@@ -17,6 +17,40 @@ class SafDocument {
   final Uint8List bytes;
 }
 
+/// One child entry of a SAF folder tree (`ACTION_OPEN_DOCUMENT_TREE`).
+class SafTreeEntry {
+  const SafTreeEntry({
+    required this.uri,
+    required this.documentId,
+    required this.name,
+    required this.isDirectory,
+    this.mimeType = '',
+  });
+
+  /// Document URI that can be passed back to read/write/rename methods.
+  final String uri;
+
+  /// Provider document id, used to list this folder's children.
+  final String documentId;
+
+  final String name;
+  final bool isDirectory;
+  final String mimeType;
+
+  static SafTreeEntry? fromMap(Map<String, dynamic> map) {
+    final uri = map['uri'] as String? ?? '';
+    final documentId = map['documentId'] as String? ?? '';
+    if (uri.isEmpty || documentId.isEmpty) return null;
+    return SafTreeEntry(
+      uri: uri,
+      documentId: documentId,
+      name: map['name'] as String? ?? documentId,
+      isDirectory: map['isDirectory'] as bool? ?? false,
+      mimeType: map['mimeType'] as String? ?? '',
+    );
+  }
+}
+
 /// Storage permission snapshot reported by the Android host.
 class StorageAccessStatus {
   const StorageAccessStatus({
@@ -112,6 +146,45 @@ class SafBridge {
       'uri': uri,
       'name': newName,
     });
+  }
+
+  /// Lets the user pick a folder through `ACTION_OPEN_DOCUMENT_TREE` and
+  /// persists read/write access to the whole subtree. Returns `null` when the
+  /// picker is cancelled or unavailable (non-Android platforms/tests).
+  Future<SafDocument?> openDocumentTree() async {
+    final map = await _invokeMap('openDocumentTree');
+    return _documentFromMap(map);
+  }
+
+  /// Lists the direct children of [treeUri] (or of [parentDocumentId] inside
+  /// that tree). Folder entries carry `isDirectory` and a document id that can
+  /// be passed back as [parentDocumentId] to expand them lazily.
+  Future<List<SafTreeEntry>> listTreeChildren(
+    String treeUri, {
+    String? parentDocumentId,
+  }) async {
+    try {
+      final raw = await _channel.invokeMethod<List<dynamic>>(
+        'listTreeChildren',
+        {
+          'uri': treeUri,
+          if (parentDocumentId != null) 'parentId': parentDocumentId,
+        },
+      );
+      if (raw == null) return const [];
+      final entries = <SafTreeEntry>[];
+      for (final item in raw) {
+        if (item is Map) {
+          final entry = SafTreeEntry.fromMap(item.cast<String, dynamic>());
+          if (entry != null) entries.add(entry);
+        }
+      }
+      return entries;
+    } on MissingPluginException {
+      return const [];
+    } on PlatformException {
+      return const [];
+    }
   }
 
   Future<StorageAccessStatus> storageStatus() async {

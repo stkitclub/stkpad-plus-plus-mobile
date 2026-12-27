@@ -155,25 +155,25 @@ void main() {
       }
     });
 
-    test('all four locales hold the documented 415 keys', () {
+    test('all four locales hold the documented 420 keys', () {
       expect(AppBrand.supportedLocales, ['az', 'tr', 'en', 'ru']);
       for (final lang in AppBrand.supportedLocales) {
         final decoded =
             json.decode(_read('assets/l10n/$lang.json')) as Map<String, dynamic>;
-        expect(_flatten(decoded).length, 415, reason: '$lang.json key count');
+        expect(_flatten(decoded).length, 420, reason: '$lang.json key count');
       }
-      expect(_read('README.md'), contains('415'));
-      expect(_read('docs/LOCALIZATION_QA.md'), contains('415'));
+      expect(_read('README.md'), contains('420'));
+      expect(_read('docs/LOCALIZATION_QA.md'), contains('420'));
     });
 
     test('README and DISTRIBUTION document the release checks', () {
       final readme = _read('README.md');
-      expect(readme, contains('285 test'));
+      expect(readme, contains('296 test'));
       expect(readme, contains('Versiya'));
       final distribution = _read('DISTRIBUTION.md');
       expect(distribution, contains('1.2.0+3'));
       expect(distribution, contains('THIRD_PARTY_NOTICES.md'));
-      expect(distribution, contains('285 unit + widget + release tests'));
+      expect(distribution, contains('296 unit + widget + release tests'));
     });
   });
 }

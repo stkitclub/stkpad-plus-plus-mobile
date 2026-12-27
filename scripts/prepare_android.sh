@@ -101,6 +101,13 @@ if manifest.exists():
             '\n    <uses-permission android:name="android.permission.MANAGE_EXTERNAL_STORAGE" />\n'
         )
         txt = txt.replace('<application', perms + '    <application', 1)
+    # Predictive back (Android 13+): Flutter's PopScope handles the gesture.
+    if 'android:enableOnBackInvokedCallback' not in txt:
+        txt = txt.replace(
+            '<application',
+            '<application\n        android:enableOnBackInvokedCallback="true"',
+            1,
+        )
     manifest.write_text(txt, encoding="utf-8")
     print("Updated AndroidManifest.xml label, roundIcon, Open-With intent filters & storage permissions.")
 PY
