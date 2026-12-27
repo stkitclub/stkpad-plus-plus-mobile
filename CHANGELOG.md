@@ -4,6 +4,20 @@ Bütün əhəmiyyətli dəyişikliklər bu faylda qeyd olunur. Format
 [Keep a Changelog](https://keepachangelog.com/) prinsipinə əsaslanır, versiya
 nömrəsi [Semantic Versioning](https://semver.org/) izləyir.
 
+## [1.3.0] — 2026-12-27
+
+Android buraxılışı 1.3.0: sətir əməliyyatları, axtarış və parametrlər, bərpa/konflikt qoruması, geniş ekran düzümü, planşet düzümü və əlçatanlıq.
+
+- Versiya `1.3.0+4` (`pubspec.yaml`, `AppBrand.appVersion`, `AppBrand.buildNumber`); `CHANGELOG.md` `[1.3.0]` və sənədlər sinxron.
+- **Sətir əməliyyatları, bookmark və outline (A2)**: `EditorTab` / paylaşılan `EditingOps` səviyyəsində sətir duplikasiyası, silmə, yuxarı/aşağı köçürmə, sıralama, təkrar sətirlərin silinməsi, trim və böyük/kiçik hərf çevirmə; bookmark API-si, növbəti/əvvəlki bookmark və klaviatura qısayolları; lokallaşdırılmış Outline paneli və status sətrində bookmark pill-i; `stkpad_core` üçün property əsaslı testlər.
+- **Axtarış və dəyişdirmə (A3)**: seçim daxilində axtarış (`inSelection`), yanlış regex üçün canlı xəta önizləməsi (`regexError`), qovluq üzrə axtarış (`FolderSearch`), nəticə sayları, sıfır uyğunluq və seçim mesajları; bütün yeni mətnlər 4 dildə.
+- **Formatlaşdırma və parametrlər (A4)**: saxlayarkən formatlaşdırma (`formatOnSave`) və yeni fayllar üçün standart sətir sonluğu / kodlaşdırma seçimləri (`defaultLineEnding`, `defaultEncoding`); Settings-də idarəetmə və `WorkspaceController` I/O axınında tətbiq.
+- **Bərpa və fayl qoruması (B)**: yarımçıq sessiyadan yadda saxlanmamış qaralamaların bərpası (`stkpad_recovery_drafts`, `restoreRecoveryDrafts`, `discardRecoveryDrafts`) və açılışda bərpa/imtina dialoqu; xarici fayl dəyişikliklərinin aşkarlanması (`checkExternalConflict`, `reloadTabFromDisk`) və **Overwrite / Reload from disk / Cancel** dialoqu; atomik `.tmp` + rename yazma və istəyə bağlı `.bak` ehtiyat nüsxəsi (`backupOnSave`).
+- **UI düzüm matrisi (D+E)**: 4 dil × 3 ekran ölçüsü (`360x800`, `800x1280`, `1280x800`) × 3 mətn miqyası (`1.0`, `1.5`, `2.0`) üçün redaktor, açılan menyu və dar ekranda Settings səhifəsi üçün overflow testləri; dar AppBar başlığında daşmanın düzəldilməsi; l10n parity testlərinə UTF-8/BOM-suz JSON və dörd dil faylının mövcudluğu yoxlamaları; `docs/LOCALIZATION_QA.md`-də matris örtüyü.
+- **Planşet düzümü, əlçatanlıq və SAF qovluq ağacı (G)**: 840 px-dən enli ekranlarda redaktorun yanında daimi iş sahəsi paneli (`FileBrowserScreen(embedded: true)`, iki panelli planşet düzümü); `PopScope` ilə Android 13+ proqnozlaşdırılan geri jesti (təmiz sənəddə sistem jesti işləyir, yadda saxlanmamış dəyişiklik varsa **Save all / Discard / Cancel** dialoqu); TalkBack semantik etiketləri (tablar, bağlama düymələri, redaktor sahəsi, status pill-ləri, SAF ağacı); `ACTION_OPEN_DOCUMENT_TREE` əsaslı `SafTreeScreen` (qovluqların tənbəl açılması, `listTreeChildren`, faylların orijinal SAF URI-ləri ilə açılması, yeniləmə) və manifestdə `android:enableOnBackInvokedCallback="true"`.
+- **Lokalizasiya**: 4 dildə (`az`, `tr`, `en`, `ru`) 420 açar, tam parity və placeholder uyğunluğu.
+- **Testlər**: 296 test — yeni editing ops property testləri, axtarış/qovluq axtarışı, parametrlər, bərpa/konflikt, responsive-locale matrisi, SAF ağacı, planşet/geri düyməsi/semantika widget testləri və release sənəd yoxlamaları.
+
 ## [1.2.0] — 2026-12-26
 
 Android buraxılışı 1.2.0: canlı sintaksis diaqnostikası, Problems paneli, paylaşılan `stkpad_core` və lint/dil düzəlişləri.

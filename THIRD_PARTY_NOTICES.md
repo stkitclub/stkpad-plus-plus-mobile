@@ -5,7 +5,7 @@ The application is built with Flutter and uses the open-source packages listed
 below. Each package remains under its own license; this file records the
 attribution required by those licenses.
 
-Versions reflect `pubspec.lock` at release **1.2.0+3**. Before a release, rerun
+Versions reflect `pubspec.lock` at release **1.3.0+4**. Before a release, rerun
 `flutter pub deps --no-dev --style=compact` and update this file if any
 dependency version changes.
 
@@ -27,7 +27,7 @@ dependency version changes.
 | `share_plus` (+ platform_interface) | 10.1.4 / 5.0.2 | BSD-3-Clause | Copyright 2017, the Flutter project authors; platform interface: Copyright 2017 The Chromium Authors |
 | `crypto` | 3.0.8 | BSD-3-Clause | Copyright 2015, the Dart project authors |
 | `intl` | 0.20.3 | BSD-3-Clause | Copyright 2013, the Dart project authors |
-| `stkpad_core` (shared pure-Dart core: syntax tokenizer, formatters, encodings, diff, diagnostics) | 1.2.0 (in-repo `packages/stkpad_core`) | MIT | Copyright (c) 2026 IT Club STK (original work); vendors no third-party source |
+| `stkpad_core` (shared pure-Dart core: syntax tokenizer, formatters, encodings, diff, diagnostics) | 1.3.0 (in-repo `packages/stkpad_core`) | MIT | Copyright (c) 2026 IT Club STK (original work); vendors no third-party source |
 
 ## Transitive runtime dependencies
 

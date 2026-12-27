@@ -26,7 +26,7 @@ Layihə artıq `stkpad-src.zip` daxilində deyil: bütün mənbə kodu birbaşa 
 - **Animasiyalı təcrübə**: animasiyalı splash (loqo/ad/şüar/versiya + irəliləyiş), splash → redaktor keçidi, səhifə keçidləri (`PageTransitionsTheme`), tema dəyişikliyi animasiyası, tab və folding/edit keçidləri. `MediaQuery.disableAnimations` (hərəkəti azaltma) tam dəstəklənir. Hərəkət token-ları: `AppMotion`.
 - **Session restore**: açıq tablar və redaktə parametrləri `SharedPreferences`-də saxlanılır.
 - **Planşet və əlçatanlıq (v1.3, Android)**: 840 px-dən enli ekranlarda redaktorun yanında daimi iş sahəsi paneli (iki panelli planşet düzümü); `PopScope` ilə Android 13+ proqnozlaşdırılan geri jesti — yadda saxlanmamış dəyişiklik yoxdursa sistem geri jesti birbaşa işləyir, varsa "Yadda saxlanmamış dəyişikliklər" dialoqu (Hamısını saxla / İmtina / Ləğv et) açılır; TalkBack üçün tab, bağlama düyməsi, redaktor sahəsi və status pill-ləri üzərində semantik etiketlər; `ACTION_OPEN_DOCUMENT_TREE` ilə SAF qovluq ağacı brauzeri (`SafTreeScreen`, tənbəl açılan qovluqlar, fayllar orijinal SAF URI-ləri ilə açılır).
-- **Versiya**: `1.2.0+3` (splash, About və `pubspec.yaml`-da sinxron).
+- **Versiya**: `1.3.0+4` (splash, About və `pubspec.yaml`-da sinxron).
 - **1.1 yenilikləri**: edge-to-edge sistem barları + SafeArea, custom toolbar simvolları (əlavə/silmə, prefs-də saxlanma), sistem klaviatura qısayolları və F1 kömək dialoqu, command palette-də ox/Enter naviqasiyası, tab/fayl/son fayl üçün uzun basma menyusu, pill-şəkilli status bar, AppBar loqo plitəsi və `STKPad++` brend yenilənməsi.
 
 ## Texnologiyalar

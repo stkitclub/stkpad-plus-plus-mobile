@@ -15,7 +15,7 @@ Binary artifacts (`.apk`, `.aab`, `build/`, `dist/`) are **not committed** to th
 
 ## Versioning
 
-- App version: see `version:` in `pubspec.yaml` (`1.2.0+3` at the time of writing).
+- App version: see `version:` in `pubspec.yaml` (`1.3.0+4` at the time of writing).
 - Human-readable build label: `AppBrand.appVersion` and `AppBrand.buildNumber` in `lib/core/constants/app_brand.dart` (keep in sync with `pubspec.yaml`; enforced by `test/l10n/l10n_parity_test.dart` and `test/release/release_docs_test.dart`).
 - Before a release, update both values, update `CHANGELOG.md`/`README.md`, and tag the commit (e.g. `v1.0.0`).
 
@@ -74,7 +74,7 @@ Then add the signing config to `android/app/build.gradle.kts` (or `build.gradle`
 
 ## Release checklist
 
-- [ ] `pubspec.yaml` version/build number bumped (current: `1.2.0+3`)
+- [ ] `pubspec.yaml` version/build number bumped (current: `1.3.0+4`)
 - [ ] `AppBrand.appVersion` / `AppBrand.buildNumber` match
 - [ ] `CHANGELOG.md` updated and tagged (e.g. `v1.0.0`)
 - [ ] `THIRD_PARTY_NOTICES.md` matches `pubspec.lock` (rerun `flutter pub deps --no-dev --style=compact` if dependencies changed)
