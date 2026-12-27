@@ -149,7 +149,11 @@
     "selection": "Selection",
     "fileActions": "File actions",
     "open": "Open",
-    "removeRecent": "Remove from list"
+    "removeRecent": "Remove from list",
+    "externalChangeTitle": "File changed on disk",
+    "externalChangeBody": "\"{name}\" was modified outside STKPad++. Overwrite it with your version or reload the version from disk?",
+    "overwrite": "Overwrite",
+    "reloadFromDisk": "Reload from disk"
   },
   "encodings": {
     "utf8": "UTF-8",
@@ -239,7 +243,9 @@
     "defaultLineEnding": "Default line ending",
     "defaultEncoding": "Default encoding",
     "lineEndingLf": "LF (Unix, \\n)",
-    "lineEndingCrlf": "CRLF (Windows, \\r\\n)"
+    "lineEndingCrlf": "CRLF (Windows, \\r\\n)",
+    "backupOnSave": "Create .bak backup on save",
+    "backupOnSaveSubtitle": "Keep the previous version as <file>.bak before overwriting"
   },
   "toolbar": {
     "customize": "Customize toolbar",
@@ -447,5 +453,11 @@
     "entries": "{count} symbols",
     "empty": "No symbols found",
     "bookmarks": "Bookmarks"
+  },
+  "drafts": {
+    "recoveryTitle": "Restore unsaved drafts",
+    "recoveryBody": "{count} unsaved draft(s) were recovered after the last session. Restore them?",
+    "restore": "Restore",
+    "discard": "Discard"
   }
 }

@@ -149,7 +149,11 @@
     "selection": "Выделение",
     "fileActions": "Действия с файлом",
     "open": "Открыть",
-    "removeRecent": "Убрать из списка"
+    "removeRecent": "Убрать из списка",
+    "externalChangeTitle": "Файл изменён на диске",
+    "externalChangeBody": "Файл \"{name}\" был изменён вне STKPad++. Перезаписать вашей версией или загрузить версию с диска?",
+    "overwrite": "Перезаписать",
+    "reloadFromDisk": "Загрузить с диска"
   },
   "encodings": {
     "utf8": "UTF-8",
@@ -239,7 +243,9 @@
     "defaultLineEnding": "Конец строки по умолчанию",
     "defaultEncoding": "Кодировка по умолчанию",
     "lineEndingLf": "LF (Unix, \\n)",
-    "lineEndingCrlf": "CRLF (Windows, \\r\\n)"
+    "lineEndingCrlf": "CRLF (Windows, \\r\\n)",
+    "backupOnSave": "Создавать резервную копию .bak при сохранении",
+    "backupOnSaveSubtitle": "Сохранять предыдущую версию как <файл>.bak перед перезаписью"
   },
   "toolbar": {
     "customize": "Настроить панель",
@@ -447,5 +453,11 @@
     "entries": "{count} символов",
     "empty": "Символы не найдены",
     "bookmarks": "Закладки"
+  },
+  "drafts": {
+    "recoveryTitle": "Восстановить несохранённые черновики",
+    "recoveryBody": "После последнего сеанса обнаружено несохранённых черновиков: {count}. Восстановить их?",
+    "restore": "Восстановить",
+    "discard": "Отклонить"
   }
 }

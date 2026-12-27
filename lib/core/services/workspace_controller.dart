@@ -36,9 +36,17 @@ class WorkspaceController extends ChangeNotifier {
   static const String _sessionKey = 'stkpad_session_tabs';
   static const String _activeTabKey = 'stkpad_active_tab_id';
   static const String _recentKey = 'stkpad_recent_files';
+  static const String _draftsKey = 'stkpad_recovery_drafts';
 
   final List<EditorTab> tabs = [];
   final List<String> recentPaths = [];
+  final List<Map<String, dynamic>> _pendingDrafts = [];
+  final Map<String, _FileStamp> _fileStamps = {};
+
+  /// Unsaved drafts recovered from a previous session and waiting for the
+  /// user's decision to restore or discard them.
+  List<Map<String, dynamic>> get pendingRecoveryDrafts =>
+      List.unmodifiable(_pendingDrafts);
   int activeIndex = 0;
   int _untitledCounter = 1;
   int _idCounter = 0;
@@ -128,6 +136,24 @@ class WorkspaceController extends ChangeNotifier {
       }
     }
     _untitledCounter = maxUntitled + 1;
+
+    // Unsaved recovery drafts. Drafts whose tab was already restored as dirty
+    // from the session are skipped so they are never offered twice.
+    _pendingDrafts.clear();
+    final rawDrafts = prefs.getString(_draftsKey);
+    if (rawDrafts != null && rawDrafts.isNotEmpty) {
+      try {
+        final list = json.decode(rawDrafts) as List<dynamic>;
+        for (final item in list) {
+          if (item is! Map<String, dynamic>) continue;
+          final id = item['id'];
+          if (tabs.any((t) => t.id == id && t.isDirty)) continue;
+          _pendingDrafts.add(Map<String, dynamic>.from(item));
+        }
+      } catch (_) {
+        _pendingDrafts.clear();
+      }
+    }
 
     if (tabs.isEmpty) {
       _createWelcomeTab();
@@ -416,6 +442,33 @@ if __name__ == "__main__":
     notifyListeners();
   }
 
+  /// Adds every pending recovery draft as a dirty tab and clears the pending
+  /// queue.
+  Future<void> restoreRecoveryDrafts() async {
+    if (_pendingDrafts.isEmpty) return;
+    for (final map in _pendingDrafts) {
+      try {
+        final tab = EditorTab.fromSessionJson(map);
+        tab.isDirty = true;
+        tabs.add(tab);
+        activeIndex = tabs.length - 1;
+      } catch (_) {
+        // Ignore malformed draft entries; keep restoring the rest.
+      }
+    }
+    _pendingDrafts.clear();
+    await persistSession(immediate: true);
+    notifyListeners();
+  }
+
+  /// Drops pending recovery drafts without opening them.
+  Future<void> discardRecoveryDrafts() async {
+    if (_pendingDrafts.isEmpty) return;
+    _pendingDrafts.clear();
+    await persistSession(immediate: true);
+    notifyListeners();
+  }
+
   void closeAllTabs() {
     for (final t in tabs) {
       t.dispose();
@@ -434,6 +487,7 @@ if __name__ == "__main__":
     final file = File(path);
     if (!await file.exists()) return null;
     final bytes = await file.readAsBytes();
+    await _rememberFileStamp(path, bytes);
     final encoding = forceEncoding ?? TextEncodingCodec.detectBom(bytes);
     final rawText = TextEncodingCodec.decode(bytes, encoding);
     // Detect the line ending BEFORE normalization, otherwise CRLF/CR is lost.
@@ -567,7 +621,7 @@ if __name__ == "__main__":
   /// * Real filesystem paths are overwritten in place.
   /// * New/untitled tabs on Android open the system "Save as" picker so the
   ///   user chooses the destination instead of the app picking its own folder.
-  Future<bool> saveTab(EditorTab tab, {bool saveAs = false}) async {
+  Future<bool> saveTab(EditorTab tab, {bool saveAs = false, bool force = false}) async {
     if (tab.isReadOnly) return false;
     _formatBeforeSave(tab);
     final bytes = TextEncodingCodec.encode(
@@ -589,10 +643,12 @@ if __name__ == "__main__":
     // 2) Existing real file path: overwrite the original file in place.
     if (!saveAs && tab.filePath != null) {
       final file = File(tab.filePath!);
-      if (!await file.parent.exists()) {
-        await file.parent.create(recursive: true);
+      if (!force) {
+        final conflict = await checkExternalConflict(tab);
+        if (conflict != null) throw conflict;
       }
-      await file.writeAsBytes(bytes, flush: true);
+      await _writeLocalFile(file, bytes);
+      await _rememberFileStamp(file.path, bytes);
       await _finishSave(tab, file.path);
       return true;
     }
@@ -637,11 +693,115 @@ if __name__ == "__main__":
       tab.filePath = candidate;
     }
     final file = File(tab.filePath!);
+    await _writeLocalFile(file, bytes);
+    await _rememberFileStamp(file.path, bytes);
+    await _finishSave(tab, file.path);
+    return true;
+  }
+
+  /// Writes [bytes] crash-safely: the data goes to a sibling `.tmp` file
+  /// first and is then renamed over the destination, so a crash mid-write can
+  /// never leave a truncated file. When the user enabled backups, the previous
+  /// content is preserved as `<file>.bak` before it is replaced.
+  Future<void> _writeLocalFile(File file, List<int> bytes) async {
     if (!await file.parent.exists()) {
       await file.parent.create(recursive: true);
     }
-    await file.writeAsBytes(bytes, flush: true);
-    await _finishSave(tab, file.path);
+    if ((settings?.backupOnSave ?? false) && await file.exists()) {
+      try {
+        final existing = await file.readAsBytes();
+        if (!listEquals(existing, bytes)) {
+          await File('${file.path}.bak').writeAsBytes(existing, flush: true);
+        }
+      } catch (_) {
+        // A failed backup must not prevent saving the actual document.
+      }
+    }
+    final tmp = File('${file.path}.tmp');
+    await tmp.writeAsBytes(bytes, flush: true);
+    try {
+      await tmp.rename(file.path);
+    } on FileSystemException {
+      // Some platforms refuse to rename over an existing file.
+      if (await file.exists()) await file.delete();
+      await tmp.rename(file.path);
+    }
+  }
+
+  Future<void> _rememberFileStamp(String path, List<int> bytes) async {
+    try {
+      final stat = await File(path).stat();
+      _fileStamps[PathUtils.normalize(path)] = _FileStamp(
+        modifiedMs: stat.modified.millisecondsSinceEpoch,
+        size: stat.size,
+        bytesHash: _bytesHash(bytes),
+      );
+    } catch (_) {
+      // Stamps are best-effort; conflict detection simply stays inactive.
+    }
+  }
+
+  static int _bytesHash(List<int> bytes) {
+    var hash = 0x811c9dc5;
+    for (final b in bytes) {
+      hash ^= b & 0xff;
+      hash = (hash * 0x01000193) & 0xffffffff;
+    }
+    return hash;
+  }
+
+  /// Returns a conflict when the backing file changed on disk since it was
+  /// opened or last saved (modified time, size or content hash), or `null`
+  /// when the file is untouched/unmanaged.
+  Future<ExternalChangeConflict?> checkExternalConflict(EditorTab tab) async {
+    final path = tab.filePath;
+    if (path == null) return null;
+    final stamp = _fileStamps[PathUtils.normalize(path)];
+    if (stamp == null) return null;
+    final file = File(path);
+    if (!await file.exists()) {
+      return ExternalChangeConflict(path: path, deleted: true);
+    }
+    final List<int> bytes;
+    final FileStat stat;
+    try {
+      bytes = await file.readAsBytes();
+      stat = await file.stat();
+    } catch (_) {
+      return ExternalChangeConflict(path: path, deleted: true);
+    }
+    if (_bytesHash(bytes) != stamp.bytesHash) {
+      return ExternalChangeConflict(path: path, deleted: false);
+    }
+    if (stat.modified.millisecondsSinceEpoch != stamp.modifiedMs ||
+        stat.size != stamp.size) {
+      // Only the timestamp/size changed (e.g. touch): refresh the stamp.
+      _fileStamps[PathUtils.normalize(path)] = _FileStamp(
+        modifiedMs: stat.modified.millisecondsSinceEpoch,
+        size: stat.size,
+        bytesHash: stamp.bytesHash,
+      );
+    }
+    return null;
+  }
+
+  /// Reloads a tab backed by a local file, discarding unsaved edits and
+  /// clearing any external-change conflict.
+  Future<bool> reloadTabFromDisk(EditorTab tab) async {
+    if (tab.isReadOnly) return false;
+    final path = tab.filePath;
+    if (path == null) return false;
+    final file = File(path);
+    if (!await file.exists()) return false;
+    final bytes = await file.readAsBytes();
+    final raw = TextEncodingCodec.decode(bytes, tab.encoding);
+    final ending = EditorTab.detectLineEnding(raw);
+    final normalized = raw.replaceAll('\r\n', '\n').replaceAll('\r', '\n');
+    tab.lineEnding = ending;
+    tab.replaceText(normalized, cursorOffset: 0, markDirty: false);
+    await _rememberFileStamp(path, bytes);
+    persistSession();
+    notifyListeners();
     return true;
   }
 
@@ -879,6 +1039,17 @@ if __name__ == "__main__":
           if (active != null) {
             await prefs.setString(_activeTabKey, active.id);
           }
+          final drafts = <Map<String, dynamic>>[
+            ..._pendingDrafts,
+            ...tabs
+                .where((t) => t.isDirty)
+                .map<Map<String, dynamic>>((t) => t.toSessionJson()),
+          ];
+          if (drafts.isEmpty) {
+            await prefs.remove(_draftsKey);
+          } else {
+            await prefs.setString(_draftsKey, json.encode(drafts));
+          }
         } catch (_) {
           // Skip if prefs are unavailable or payload exceeds limits.
         }
@@ -900,4 +1071,28 @@ if __name__ == "__main__":
     }
     super.dispose();
   }
+}
+
+class _FileStamp {
+  const _FileStamp({
+    required this.modifiedMs,
+    required this.size,
+    required this.bytesHash,
+  });
+
+  final int modifiedMs;
+  final int size;
+  final int bytesHash;
+}
+
+/// Thrown by [WorkspaceController.saveTab] when the backing file changed on
+/// disk after it was opened/saved, so the UI can ask the user what to do.
+class ExternalChangeConflict implements Exception {
+  const ExternalChangeConflict({required this.path, required this.deleted});
+
+  final String path;
+  final bool deleted;
+
+  @override
+  String toString() => 'ExternalChangeConflict($path)';
 }

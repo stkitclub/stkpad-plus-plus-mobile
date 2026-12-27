@@ -149,7 +149,11 @@
     "selection": "Seçim",
     "fileActions": "Dosya işlemleri",
     "open": "Aç",
-    "removeRecent": "Listeden kaldır"
+    "removeRecent": "Listeden kaldır",
+    "externalChangeTitle": "Dosya diskte değişti",
+    "externalChangeBody": "\"{name}\" dosyası STKPad++ dışında değiştirildi. Sizin sürümünüzle üzerine yazılsın mı, yoksa diskteki sürüm mü yeniden yüklensin?",
+    "overwrite": "Üzerine yaz",
+    "reloadFromDisk": "Diskten yeniden yükle"
   },
   "encodings": {
     "utf8": "UTF-8",
@@ -239,7 +243,9 @@
     "defaultLineEnding": "Varsayılan satır sonu",
     "defaultEncoding": "Varsayılan kodlama",
     "lineEndingLf": "LF (Unix, \\n)",
-    "lineEndingCrlf": "CRLF (Windows, \\r\\n)"
+    "lineEndingCrlf": "CRLF (Windows, \\r\\n)",
+    "backupOnSave": "Kaydederken .bak yedeği oluştur",
+    "backupOnSaveSubtitle": "Üzerine yazmadan önce önceki sürümü <dosya>.bak olarak sakla"
   },
   "toolbar": {
     "customize": "Araç çubuğunu özelleştir",
@@ -447,5 +453,11 @@
     "entries": "{count} sembol",
     "empty": "Sembol bulunamadı",
     "bookmarks": "Yer imleri"
+  },
+  "drafts": {
+    "recoveryTitle": "Kaydedilmemiş taslakları geri yükle",
+    "recoveryBody": "Son oturumdan {count} kaydedilmemiş taslak kurtarıldı. Geri yüklensin mi?",
+    "restore": "Geri yükle",
+    "discard": "Vazgeç"
   }
 }

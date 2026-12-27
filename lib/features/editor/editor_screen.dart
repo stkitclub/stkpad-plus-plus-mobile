@@ -134,6 +134,7 @@ class _EditorScreenState extends State<EditorScreen> with WidgetsBindingObserver
       if (!mounted) return;
       final ws = context.read<WorkspaceController>();
       showStoragePermissionPrompt(context, ws.bridge);
+      _maybePromptRecoveryDrafts(ws);
     });
   }
 
@@ -591,8 +592,96 @@ class _EditorScreenState extends State<EditorScreen> with WidgetsBindingObserver
       } else if (tab.isReadOnly) {
         _showSnack(l10n.tr('editor.readOnly'), isError: true);
       }
+    } on ExternalChangeConflict {
+      await _promptExternalConflict(tab, ws);
     } catch (e) {
+      if (!mounted) return;
       _showSnack('${l10n.tr('common.error')}: $e', isError: true);
+    }
+  }
+
+  Future<void> _maybePromptRecoveryDrafts(WorkspaceController ws) async {
+    if (!mounted || ws.pendingRecoveryDrafts.isEmpty) return;
+    final l10n = AppLocalizations.of(context);
+    final count = ws.pendingRecoveryDrafts.length;
+    final restore = await showDialog<bool>(
+      context: context,
+      barrierDismissible: false,
+      builder: (ctx) => AlertDialog(
+        title: Text(l10n.tr('drafts.recoveryTitle')),
+        content: Text(
+          l10n.tr('drafts.recoveryBody', params: {'count': count}),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(ctx, false),
+            child: Text(l10n.tr('drafts.discard')),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.pop(ctx, true),
+            child: Text(l10n.tr('drafts.restore')),
+          ),
+        ],
+      ),
+    );
+    if (!mounted) return;
+    if (restore == true) {
+      ws.restoreRecoveryDrafts();
+      _lastObservedText = ws.activeTab?.content ?? '';
+    } else {
+      ws.discardRecoveryDrafts();
+    }
+  }
+
+  Future<void> _promptExternalConflict(
+    EditorTab tab,
+    WorkspaceController ws,
+  ) async {
+    if (!mounted) return;
+    final l10n = AppLocalizations.of(context);
+    final choice = await showDialog<String>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: Text(l10n.tr('files.externalChangeTitle')),
+        content: Text(
+          l10n.tr('files.externalChangeBody', params: {'name': tab.title}),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(ctx, 'cancel'),
+            child: Text(l10n.tr('common.cancel')),
+          ),
+          TextButton(
+            onPressed: () => Navigator.pop(ctx, 'reload'),
+            child: Text(l10n.tr('files.reloadFromDisk')),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.pop(ctx, 'overwrite'),
+            child: Text(l10n.tr('files.overwrite')),
+          ),
+        ],
+      ),
+    );
+    if (!mounted || choice == null || choice == 'cancel') return;
+    if (choice == 'reload') {
+      final ok = await ws.reloadTabFromDisk(tab);
+      if (!mounted) return;
+      if (ok) {
+        _lastObservedText = tab.content;
+        _showSnack(l10n.tr('common.success'));
+      } else {
+        _showSnack(l10n.tr('common.error'), isError: true);
+      }
+      return;
+    }
+    try {
+      final saved = await ws.saveTab(tab, force: true);
+      if (!mounted) return;
+      if (saved) _showSnack(l10n.tr('common.success'));
+    } catch (e) {
+      if (mounted) {
+        _showSnack('${l10n.tr('common.error')}: $e', isError: true);
+      }
     }
   }
 
@@ -613,6 +702,18 @@ class _EditorScreenState extends State<EditorScreen> with WidgetsBindingObserver
     try {
       await ws.saveAllTabs();
       if (mounted) _showSnack(AppLocalizations.of(context).tr('common.success'));
+    } on ExternalChangeConflict catch (conflict) {
+      if (!mounted) return;
+      EditorTab? conflicting;
+      for (final t in ws.tabs) {
+        if (t.filePath == conflict.path) {
+          conflicting = t;
+          break;
+        }
+      }
+      if (conflicting != null) {
+        await _promptExternalConflict(conflicting, ws);
+      }
     } catch (e) {
       if (mounted) {
         _showSnack('${AppLocalizations.of(context).tr('common.error')}: $e',

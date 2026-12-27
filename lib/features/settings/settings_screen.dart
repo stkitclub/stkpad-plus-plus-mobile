@@ -333,6 +333,13 @@ class SettingsScreen extends StatelessWidget {
                 ),
                 const Divider(),
                 SwitchListTile(
+                  title: Text(l10n.tr('settings.backupOnSave')),
+                  subtitle: Text(l10n.tr('settings.backupOnSaveSubtitle')),
+                  value: settings.backupOnSave,
+                  onChanged: settings.setBackupOnSave,
+                ),
+                const Divider(),
+                SwitchListTile(
                   title: Text(l10n.tr('phase3.pinchZoom')),
                   value: settings.pinchZoom,
                   onChanged: settings.setPinchZoom,

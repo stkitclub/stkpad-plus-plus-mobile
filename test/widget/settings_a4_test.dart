@@ -112,6 +112,18 @@ void main() {
     await tester.pumpAndSettle();
     expect(settings.defaultEncoding, AppEncoding.utf8Bom);
 
+    await tester.scrollUntilVisible(
+      find.text('Create .bak backup on save'),
+      150,
+      scrollable: list,
+    );
+    await tester.pumpAndSettle();
+    await tester.tap(
+      find.widgetWithText(SwitchListTile, 'Create .bak backup on save'),
+    );
+    await tester.pumpAndSettle();
+    expect(settings.backupOnSave, isTrue);
+
     settings.dispose();
   });
 }

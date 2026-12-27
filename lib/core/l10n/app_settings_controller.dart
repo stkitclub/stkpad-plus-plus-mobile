@@ -34,6 +34,7 @@ class AppSettingsController extends ChangeNotifier {
   static const String _prefFormatOnSaveKey = 'stkpad_format_on_save';
   static const String _prefDefaultLineEndingKey = 'stkpad_default_line_ending';
   static const String _prefDefaultEncodingKey = 'stkpad_default_encoding';
+  static const String _prefBackupOnSaveKey = 'stkpad_backup_on_save';
 
   static const List<int> allowedTabSizes = [2, 4, 8];
   static const List<String> allowedLineEndings = ['LF', 'CRLF'];
@@ -59,6 +60,7 @@ class AppSettingsController extends ChangeNotifier {
   bool _formatOnSave = false;
   String _defaultLineEnding = 'LF';
   AppEncoding _defaultEncoding = AppEncoding.utf8;
+  bool _backupOnSave = false;
   List<String> _toolbarSymbols = List<String>.from(defaultToolbarSymbols);
   List<ToolbarCustomSymbol> _customSymbols = [];
   Timer? _fontPersistTimer;
@@ -81,6 +83,7 @@ class AppSettingsController extends ChangeNotifier {
   bool get formatOnSave => _formatOnSave;
   String get defaultLineEnding => _defaultLineEnding;
   AppEncoding get defaultEncoding => _defaultEncoding;
+  bool get backupOnSave => _backupOnSave;
   List<String> get toolbarSymbols => List.unmodifiable(_toolbarSymbols);
   List<ToolbarCustomSymbol> get customSymbols =>
       List.unmodifiable(_customSymbols);
@@ -197,6 +200,7 @@ class AppSettingsController extends ChangeNotifier {
         (e) => e.key == savedEncoding,
         orElse: () => AppEncoding.utf8,
       );
+      _backupOnSave = prefs.getBool(_prefBackupOnSaveKey) ?? false;
       final savedSyms = prefs.getStringList(_prefToolbarSymbolsKey);
       if (savedSyms != null && savedSyms.isNotEmpty) {
         _toolbarSymbols = List<String>.from(savedSyms);
@@ -377,6 +381,14 @@ class AppSettingsController extends ChangeNotifier {
     notifyListeners();
     final prefs = await SharedPreferences.getInstance();
     await prefs.setString(_prefDefaultEncodingKey, value.key);
+  }
+
+  Future<void> setBackupOnSave(bool value) async {
+    if (_backupOnSave == value) return;
+    _backupOnSave = value;
+    notifyListeners();
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setBool(_prefBackupOnSaveKey, value);
   }
 
   Future<void> setToolbarSymbols(List<String> symbols) async {

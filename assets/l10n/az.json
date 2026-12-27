@@ -149,7 +149,11 @@
     "selection": "Seçim",
     "fileActions": "Fayl əməliyyatları",
     "open": "Aç",
-    "removeRecent": "Siyahıdan çıxar"
+    "removeRecent": "Siyahıdan çıxar",
+    "externalChangeTitle": "Fayl diskdə dəyişib",
+    "externalChangeBody": "\"{name}\" faylı STKPad++ xaricində dəyişdirilib. Sizin versiyanızla üzərinə yazılsın, yoxsa diskdəki versiya yenidən yüklənsin?",
+    "overwrite": "Üzərinə yaz",
+    "reloadFromDisk": "Diskdən yenidən yüklə"
   },
   "encodings": {
     "utf8": "UTF-8",
@@ -239,7 +243,9 @@
     "defaultLineEnding": "Standart sətir sonluğu",
     "defaultEncoding": "Standart kodlaşdırma",
     "lineEndingLf": "LF (Unix, \\n)",
-    "lineEndingCrlf": "CRLF (Windows, \\r\\n)"
+    "lineEndingCrlf": "CRLF (Windows, \\r\\n)",
+    "backupOnSave": "Saxlama zamanı .bak ehtiyat nüsxəsi yarat",
+    "backupOnSaveSubtitle": "Üzərinə yazmadan əvvəl köhnə versiyanı <fayl>.bak kimi saxla"
   },
   "toolbar": {
     "customize": "Paneli fərdiləşdir",
@@ -447,5 +453,11 @@
     "entries": "{count} simvol",
     "empty": "Simvol tapılmadı",
     "bookmarks": "Əlfəcinlər"
+  },
+  "drafts": {
+    "recoveryTitle": "Yadda saxlanmamış qaralamaları bərpa et",
+    "recoveryBody": "Son sessiyadan {count} yadda saxlanmamış qaralama bərpa edildi. Onlar bərpa edilsin?",
+    "restore": "Bərpa et",
+    "discard": "İmtina et"
   }
 }
