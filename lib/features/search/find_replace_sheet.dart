@@ -1,30 +1,40 @@
 import 'dart:async';
+import 'package:file_picker/file_picker.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:stkpad_core/stkpad_core.dart' show EditingOps;
 import '../../core/l10n/app_localizations.dart';
 import '../../core/models/editor_tab.dart';
 import '../../core/services/workspace_controller.dart';
+import '../../core/tools/folder_search.dart';
 import '../../core/tools/search_replacer.dart';
 
-/// Complete Find & Replace modal supporting Regex, Case-sensitive, Whole word, and multi-tab scope.
+/// Complete Find & Replace modal supporting Regex, Case-sensitive, Whole word,
+/// in-selection search/replace, open-tab scope and cross-file folder search.
 class FindReplaceSheet extends StatefulWidget {
   const FindReplaceSheet({
     super.key,
     required this.workspace,
     required this.onJumpToMatch,
+    this.pickFolder,
   });
 
   final WorkspaceController workspace;
   final void Function(int tabIndex, int start, int end) onJumpToMatch;
+
+  /// Optional folder picker override (used by tests); defaults to the platform
+  /// directory picker from `file_picker`.
+  final Future<String?> Function()? pickFolder;
 
   @override
   State<FindReplaceSheet> createState() => _FindReplaceSheetState();
 }
 
 class _SearchMatch {
-  const _SearchMatch(this.tabIndex, this.start, this.end);
+  const _SearchMatch(this.tabIndex, this.start, this.end, {this.filePath});
   final int tabIndex;
   final int start;
   final int end;
+  final String? filePath;
 }
 
 class _FindReplaceSheetState extends State<FindReplaceSheet> {
@@ -35,6 +45,9 @@ class _FindReplaceSheetState extends State<FindReplaceSheet> {
   bool _caseSensitive = false;
   bool _wholeWord = false;
   bool _allTabs = false;
+  bool _inSelection = false;
+  String? _folderPath;
+  String? _folderLabel;
 
   String? _statusMessage;
   bool _isError = false;
@@ -60,21 +73,23 @@ class _FindReplaceSheetState extends State<FindReplaceSheet> {
   ({RegExp? re, String? error}) _compilePattern() {
     final query = _findCtrl.text;
     if (query.isEmpty) return (re: null, error: null);
-    var pattern = _regex ? query : RegExp.escape(query);
-    if (_wholeWord) {
-      pattern = r'\b' + pattern + r'\b';
-    }
     try {
       return (
-        re: RegExp(pattern, caseSensitive: _caseSensitive, multiLine: true),
+        re: EditingOps.compileSearch(
+          query,
+          regex: _regex,
+          caseSensitive: _caseSensitive,
+          wholeWord: _wholeWord,
+        ),
         error: null,
       );
     } on FormatException catch (e) {
       return (re: null, error: e.message);
-    } catch (_) {
-      return (re: null, error: 'Invalid regular expression');
     }
   }
+
+  String _regexErrorMessage(AppLocalizations l10n, String? message) =>
+      l10n.tr('search.regexError', params: {'message': message ?? ''});
 
   void _clearAllHighlights() {
     for (final t in widget.workspace.tabs) {
@@ -90,6 +105,18 @@ class _FindReplaceSheetState extends State<FindReplaceSheet> {
       _statusMessage = message;
       _isError = true;
     });
+  }
+
+  ({int start, int end})? _activeSelectionRange() {
+    final tab = widget.workspace.activeTab;
+    if (tab == null) return null;
+    final sel = tab.controller.selection;
+    if (!sel.isValid || sel.isCollapsed) return null;
+    final max = tab.content.length;
+    final start = sel.start.clamp(0, max);
+    final end = sel.end.clamp(0, max);
+    if (start == end) return null;
+    return (start: start, end: end);
   }
 
   void _runSearch({bool jumpFirst = false}) {
@@ -108,11 +135,97 @@ class _FindReplaceSheetState extends State<FindReplaceSheet> {
 
     final compiled = _compilePattern();
     if (compiled.re == null) {
-      _setError(l10n.tr('search.invalidRegex'));
+      _setError(_regexErrorMessage(l10n, compiled.error));
       return;
     }
-    final re = compiled.re!;
 
+    if (_folderPath != null) {
+      _clearAllHighlights();
+      final List<FolderSearchHit> hits;
+      try {
+        hits = FolderSearch.search(
+          _folderPath!,
+          query,
+          regex: _regex,
+          caseSensitive: _caseSensitive,
+          wholeWord: _wholeWord,
+        );
+      } on FormatException catch (e) {
+        _setError(_regexErrorMessage(l10n, e.message));
+        return;
+      }
+      final found = <_SearchMatch>[];
+      outer:
+      for (final hit in hits) {
+        for (final m in hit.matches) {
+          found.add(_SearchMatch(-1, m.start, m.end, filePath: hit.path));
+          if (found.length >= 1000) break outer;
+        }
+      }
+      setState(() {
+        _matches = found;
+        _currentMatch = found.isEmpty ? -1 : 0;
+        _isError = false;
+        _statusMessage = found.isEmpty
+            ? l10n.tr('search.noMatches')
+            : l10n.tr('search.matchesCount', params: {'count': found.length});
+      });
+      if (jumpFirst && found.isNotEmpty) unawaited(_jumpToMatch(found.first));
+      return;
+    }
+
+    if (_inSelection) {
+      _clearAllHighlights();
+      final tab = widget.workspace.activeTab;
+      final range = _activeSelectionRange();
+      if (tab == null || range == null) {
+        setState(() {
+          _matches = [];
+          _currentMatch = -1;
+          _isError = false;
+          _statusMessage = l10n.tr('search.noSelection');
+        });
+        return;
+      }
+      tab.controller.setSearchHighlight(
+        query: query,
+        caseSensitive: _caseSensitive,
+        regex: _regex,
+        wholeWord: _wholeWord,
+      );
+      final found = <_SearchMatch>[];
+      try {
+        final matches = EditingOps.searchInRange(
+          tab.content,
+          query,
+          rangeStart: range.start,
+          rangeEnd: range.end,
+          regex: _regex,
+          caseSensitive: _caseSensitive,
+          wholeWord: _wholeWord,
+        );
+        for (final m in matches) {
+          found.add(
+            _SearchMatch(widget.workspace.activeIndex, m.start, m.end),
+          );
+        }
+      } on FormatException catch (e) {
+        _setError(_regexErrorMessage(l10n, e.message));
+        return;
+      }
+      setState(() {
+        _matches = found;
+        _currentMatch = found.isEmpty ? -1 : 0;
+        _isError = false;
+        _statusMessage = found.isEmpty
+            ? l10n.tr('search.noMatches')
+            : l10n.tr('search.matchesCount', params: {'count': found.length});
+      });
+      if (jumpFirst && found.isNotEmpty) unawaited(_jumpToMatch(found.first));
+      return;
+    }
+
+    final re = compiled.re!;
     // Highlight matches directly inside the editor canvas
     for (final tab in widget.workspace.tabs) {
       tab.controller.setSearchHighlight(
@@ -139,23 +252,33 @@ class _FindReplaceSheetState extends State<FindReplaceSheet> {
 
     setState(() {
       _matches = found;
+      _currentMatch = found.isEmpty ? -1 : 0;
       _isError = false;
-      if (found.isEmpty) {
-        _currentMatch = -1;
-        _statusMessage = l10n.tr('search.noMatches');
-      } else {
-        _currentMatch = 0;
-        _statusMessage = l10n.tr(
-          'search.matchesCount',
-          params: {'count': found.length},
-        );
-      }
+      _statusMessage = found.isEmpty
+          ? l10n.tr('search.noMatches')
+          : l10n.tr('search.matchesCount', params: {'count': found.length});
     });
 
-    if (jumpFirst && found.isNotEmpty) {
-      final m = found.first;
-      widget.onJumpToMatch(m.tabIndex, m.start, m.end);
+    if (jumpFirst && found.isNotEmpty) unawaited(_jumpToMatch(found.first));
+  }
+
+  Future<void> _jumpToMatch(_SearchMatch m) async {
+    var idx = m.tabIndex;
+    if (m.filePath != null) {
+      idx = widget.workspace.tabs.indexWhere((t) => t.filePath == m.filePath);
+      if (idx < 0) {
+        EditorTab? opened;
+        try {
+          opened = await widget.workspace.openLocalFile(m.filePath!);
+        } catch (_) {
+          return;
+        }
+        if (opened == null) return;
+        idx = widget.workspace.tabs.indexOf(opened);
+      }
     }
+    if (idx < 0) return;
+    widget.onJumpToMatch(idx, m.start, m.end);
   }
 
   void _jump(int delta) {
@@ -166,8 +289,39 @@ class _FindReplaceSheetState extends State<FindReplaceSheet> {
     final next = (_currentMatch + delta) % _matches.length;
     _currentMatch = next < 0 ? _matches.length - 1 : next;
     final m = _matches[_currentMatch];
-    widget.onJumpToMatch(m.tabIndex, m.start, m.end);
+    unawaited(_jumpToMatch(m));
     setState(() {});
+  }
+
+  Future<void> _toggleFolderScope(bool selected) async {
+    if (!selected) {
+      setState(() {
+        _folderPath = null;
+        _folderLabel = null;
+      });
+      _runSearch();
+      return;
+    }
+    final l10n = AppLocalizations.of(context);
+    String? path;
+    try {
+      path = widget.pickFolder != null
+          ? await widget.pickFolder!()
+          : await FilePicker.platform.getDirectoryPath();
+    } catch (_) {
+      if (mounted) _setError(l10n.tr('search.pickFolderFailed'));
+      return;
+    }
+    if (!mounted || path == null || path.trim().isEmpty) return;
+    final parts = path.split(RegExp(r'[\\/]'));
+    final label = parts.isEmpty ? path : parts.last;
+    setState(() {
+      _folderPath = path;
+      _folderLabel = label.isEmpty ? path : label;
+      _inSelection = false;
+      _allTabs = false;
+    });
+    _runSearch();
   }
 
   String _replacementFor(Match m) {
@@ -176,11 +330,12 @@ class _FindReplaceSheetState extends State<FindReplaceSheet> {
   }
 
   void _replaceOne() {
+    if (_folderPath != null) return;
     final l10n = AppLocalizations.of(context);
     final compiled = _compilePattern();
     if (compiled.re == null) {
       if (_findCtrl.text.isNotEmpty) {
-        _setError(l10n.tr('search.invalidRegex'));
+        _setError(_regexErrorMessage(l10n, compiled.error));
       }
       return;
     }
@@ -207,7 +362,16 @@ class _FindReplaceSheetState extends State<FindReplaceSheet> {
     final replaced = _replacementFor(m);
     final cursor = match.start + replaced.length;
     final nextText = content.replaceRange(match.start, match.end, replaced);
+    final selectionBefore = tab.controller.selection;
     tab.replaceText(nextText, cursorOffset: cursor);
+    if (_inSelection) {
+      final delta = replaced.length - (match.end - match.start);
+      final max = nextText.length;
+      tab.controller.selection = TextSelection(
+        baseOffset: selectionBefore.start.clamp(0, max),
+        extentOffset: (selectionBefore.end + delta).clamp(0, max),
+      );
+    }
     widget.workspace.notifyTabUpdated();
     widget.workspace.persistSession();
 
@@ -231,6 +395,7 @@ class _FindReplaceSheetState extends State<FindReplaceSheet> {
   }
 
   void _replaceAll() {
+    if (_folderPath != null) return;
     final l10n = AppLocalizations.of(context);
     final query = _findCtrl.text;
     if (query.isEmpty) {
@@ -245,40 +410,74 @@ class _FindReplaceSheetState extends State<FindReplaceSheet> {
     }
     final compiled = _compilePattern();
     if (compiled.re == null) {
-      _setError(l10n.tr('search.invalidRegex'));
+      _setError(_regexErrorMessage(l10n, compiled.error));
       return;
     }
-    final re = compiled.re!;
-
-    final targetIndices = _allTabs
-        ? List.generate(widget.workspace.tabs.length, (i) => i)
-        : [widget.workspace.activeIndex];
 
     var totalReplaced = 0;
-    for (final idx in targetIndices) {
-      final EditorTab tab = widget.workspace.tabs[idx];
-      if (tab.isReadOnly) continue;
-      if (_regex) {
-        final result = SearchReplacer.replaceAllNonEmpty(
-          tab.content,
-          re,
-          _replaceCtrl.text,
-        );
-        if (result.count > 0) {
-          tab.replaceText(result.text, cursorOffset: 0);
-          totalReplaced += result.count;
-        }
-      } else {
-        final count = re
-            .allMatches(tab.content)
-            .where((m) => m.end > m.start)
-            .length;
-        if (count > 0 && query.isNotEmpty) {
-          tab.replaceText(
-            tab.content.replaceAll(query, _replaceCtrl.text),
-            cursorOffset: 0,
+    if (_inSelection) {
+      final tab = widget.workspace.activeTab;
+      final range = _activeSelectionRange();
+      if (tab == null || range == null) {
+        setState(() {
+          _matches = [];
+          _currentMatch = -1;
+          _isError = false;
+          _statusMessage = l10n.tr('search.noSelection');
+        });
+        return;
+      }
+      if (!tab.isReadOnly) {
+        try {
+          final result = EditingOps.replaceInRange(
+            tab.content,
+            query,
+            _replaceCtrl.text,
+            rangeStart: range.start,
+            rangeEnd: range.end,
+            regex: _regex,
+            caseSensitive: _caseSensitive,
+            wholeWord: _wholeWord,
           );
-          totalReplaced += count;
+          if (result.count > 0) {
+            final delta = result.text.length - tab.content.length;
+            tab.replaceText(result.text, cursorOffset: 0);
+            final max = result.text.length;
+            tab.controller.selection = TextSelection(
+              baseOffset: range.start.clamp(0, max),
+              extentOffset: (range.end + delta).clamp(0, max),
+            );
+            totalReplaced += result.count;
+          }
+        } on FormatException catch (e) {
+          _setError(_regexErrorMessage(l10n, e.message));
+          return;
+        }
+      }
+    } else {
+      final targetIndices = _allTabs
+          ? List.generate(widget.workspace.tabs.length, (i) => i)
+          : [widget.workspace.activeIndex];
+
+      for (final idx in targetIndices) {
+        final EditorTab tab = widget.workspace.tabs[idx];
+        if (tab.isReadOnly) continue;
+        try {
+          final result = EditingOps.replaceInRange(
+            tab.content,
+            query,
+            _replaceCtrl.text,
+            regex: _regex,
+            caseSensitive: _caseSensitive,
+            wholeWord: _wholeWord,
+          );
+          if (result.count > 0) {
+            tab.replaceText(result.text, cursorOffset: 0);
+            totalReplaced += result.count;
+          }
+        } on FormatException catch (e) {
+          _setError(_regexErrorMessage(l10n, e.message));
+          return;
         }
       }
     }
@@ -373,9 +572,40 @@ class _FindReplaceSheetState extends State<FindReplaceSheet> {
                   ),
                   selected: _allTabs,
                   onSelected: (v) {
-                    setState(() => _allTabs = v);
+                    setState(() {
+                      _allTabs = v;
+                      if (v) {
+                        _inSelection = false;
+                        _folderPath = null;
+                        _folderLabel = null;
+                      }
+                    });
                     _runSearch();
                   },
+                ),
+                FilterChip(
+                  label: Text(l10n.tr('search.inSelection')),
+                  selected: _inSelection,
+                  onSelected: (v) {
+                    setState(() {
+                      _inSelection = v;
+                      if (v) {
+                        _allTabs = false;
+                        _folderPath = null;
+                        _folderLabel = null;
+                      }
+                    });
+                    _runSearch();
+                  },
+                ),
+                FilterChip(
+                  label: Text(
+                    _folderLabel == null
+                        ? l10n.tr('search.folder')
+                        : '${l10n.tr('search.folder')}: $_folderLabel',
+                  ),
+                  selected: _folderPath != null,
+                  onSelected: _toggleFolderScope,
                 ),
               ],
             ),
@@ -429,11 +659,11 @@ class _FindReplaceSheetState extends State<FindReplaceSheet> {
               runSpacing: 8,
               children: [
                 OutlinedButton(
-                  onPressed: _replaceOne,
+                  onPressed: _folderPath != null ? null : _replaceOne,
                   child: Text(l10n.tr('search.replace')),
                 ),
                 FilledButton(
-                  onPressed: _replaceAll,
+                  onPressed: _folderPath != null ? null : _replaceAll,
                   child: Text(l10n.tr('search.replaceAll')),
                 ),
               ],

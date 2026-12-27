@@ -113,7 +113,12 @@
     "matchesCount": "Найдено совпадений: {count}",
     "noMatches": "Совпадений не найдено",
     "invalidRegex": "Некорректный синтаксис регулярного выражения (Regex)",
-    "replacedCount": "Заменено вхождений: {count}"
+    "replacedCount": "Заменено вхождений: {count}",
+    "inSelection": "В выделении",
+    "folder": "Папка",
+    "noSelection": "Выделите текст для поиска в выделении",
+    "pickFolderFailed": "Не удалось выбрать папку",
+    "regexError": "Неверное регулярное выражение: {message}"
   },
   "files": {
     "title": "Файловый браузер",

@@ -113,7 +113,12 @@
     "matchesCount": "{count} matches found",
     "noMatches": "No matches found",
     "invalidRegex": "Invalid regular expression (Regex) syntax",
-    "replacedCount": "Replaced {count} occurrences"
+    "replacedCount": "Replaced {count} occurrences",
+    "inSelection": "In selection",
+    "folder": "Folder",
+    "noSelection": "Select text to search in selection",
+    "pickFolderFailed": "Could not select folder",
+    "regexError": "Invalid regular expression: {message}"
   },
   "files": {
     "title": "File browser",

@@ -113,7 +113,12 @@
     "matchesCount": "{count} eşleşme bulundu",
     "noMatches": "Eşleşme bulunamadı",
     "invalidRegex": "Geçersiz düzenli ifade (Regex) sözdizimi",
-    "replacedCount": "{count} eşleşme değiştirildi"
+    "replacedCount": "{count} eşleşme değiştirildi",
+    "inSelection": "Seçim içinde",
+    "folder": "Klasör",
+    "noSelection": "Seçim içinde aramak için metin seçin",
+    "pickFolderFailed": "Klasör seçilemedi",
+    "regexError": "Geçersiz düzenli ifade: {message}"
   },
   "files": {
     "title": "Dosya gezgini",

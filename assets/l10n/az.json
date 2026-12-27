@@ -113,7 +113,12 @@
     "matchesCount": "{count} uyğunluq tapıldı",
     "noMatches": "Uyğunluq tapılmadı",
     "invalidRegex": "Yanlış müntəzəm ifadə (Regex) sintaksisi",
-    "replacedCount": "{count} uyğunluq əvəz edildi"
+    "replacedCount": "{count} uyğunluq əvəz edildi",
+    "inSelection": "Seçimdə",
+    "folder": "Qovluq",
+    "noSelection": "Seçimdə axtarmaq üçün mətn seçin",
+    "pickFolderFailed": "Qovluq seçilə bilmədi",
+    "regexError": "Yanlış müntəzəm ifadə: {message}"
   },
   "files": {
     "title": "Fayl brauzeri",
